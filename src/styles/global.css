@@ -5,10 +5,10 @@
 :root {
   /* Apple-style ease-out: quick start, long soft landing. */
   --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+  --promo-h: 26px;
   --header-h: 104px;
-  /* Visible screen height below the header. svh = stable on mobile
-     (ignores the browser toolbar showing/hiding); vh is the fallback. */
-  --screen-h: calc(100vh - var(--header-h));
+  /* Visible screen height below the promo bar + header. */
+  --screen-h: calc(100vh - var(--header-h) - var(--promo-h));
   /* Corner radius scale: controls, cards/photos, large panels. */
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -17,7 +17,7 @@
 
 @supports (height: 100svh) {
   :root {
-    --screen-h: calc(100svh - var(--header-h));
+    --screen-h: calc(100svh - var(--header-h) - var(--promo-h));
   }
 }
 
@@ -188,4 +188,80 @@ button,
 
 button:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+/* ---------- Utility & Loading States ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.page-loading {
+  min-height: var(--screen-h);
+  display: grid;
+  place-items: center;
+  padding: 64px 20px;
+}
+
+.loading-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--c-border-strong);
+  border-top-color: var(--c-text-strong);
+  animation: duskeo-spin 0.75s linear infinite;
+}
+
+@keyframes duskeo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.env-warning-banner {
+  background: var(--c-bg-surface);
+  color: var(--c-warning);
+  border-bottom: 1px solid var(--c-border-strong);
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.error-boundary-view {
+  min-height: 70vh;
+  display: grid;
+  place-items: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.error-boundary-view > div {
+  max-width: 520px;
+}
+
+.error-boundary-view h1 {
+  margin: 14px 0 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: clamp(22px, 4vw, 32px);
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-text-strong);
+  outline-offset: 2px;
 }

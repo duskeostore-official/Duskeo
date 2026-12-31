@@ -1,9 +1,26 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import './CustomDesignPage.css'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+function useFilePreview(file: File | null) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!file) {
+      return
+    }
+    const objectUrl = URL.createObjectURL(file)
+    const raf = requestAnimationFrame(() => setUrl(objectUrl))
+    return () => {
+      cancelAnimationFrame(raf)
+      URL.revokeObjectURL(objectUrl)
+      setUrl(null)
+    }
+  }, [file])
+  return file ? url : null
+}
 
 export function CustomDesignPage() {
   const [name, setName] = useState('')
@@ -17,6 +34,9 @@ export function CustomDesignPage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [submitted, setSubmitted] = useState(false)
+
+  const frontPreview = useFilePreview(frontFile)
+  const backPreview = useFilePreview(backFile)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -90,6 +110,7 @@ export function CustomDesignPage() {
 
   return (
     <main className="custom-design-page">
+      <a className="page-back" href="#top">← BACK TO DUSKEO</a>
       <header className="custom-design-header">
         <span>MADE YOUR WAY</span>
         <h1>ORDER YOUR CUSTOM DESIGN</h1>
@@ -141,24 +162,40 @@ export function CustomDesignPage() {
               <textarea value={details} onChange={(event) => setDetails(event.target.value)} maxLength={2000} rows={6} placeholder="Tell us about the artwork, colors, placement, or anything else we should know." required />
             </label>
           </div>
-          <label className="custom-design-file">
-            FRONT DESIGN IMAGE (OPTIONAL)
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => setFrontFile(event.target.files?.[0] ?? null)}
-            />
-            <span>{frontFile ? `${frontFile.name} · ${(frontFile.size / 1024 / 1024).toFixed(1)} MB` : 'JPG, PNG, or WebP · up to 5 MB'}</span>
-          </label>
-          <label className="custom-design-file">
-            BACK DESIGN IMAGE (OPTIONAL)
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => setBackFile(event.target.files?.[0] ?? null)}
-            />
-            <span>{backFile ? `${backFile.name} · ${(backFile.size / 1024 / 1024).toFixed(1)} MB` : 'JPG, PNG, or WebP · up to 5 MB'}</span>
-          </label>
+          <div className="custom-design-file-wrap">
+            <label className="custom-design-file">
+              FRONT DESIGN IMAGE (OPTIONAL)
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => setFrontFile(event.target.files?.[0] ?? null)}
+              />
+              <span>{frontFile ? `${frontFile.name} · ${(frontFile.size / 1024 / 1024).toFixed(1)} MB` : 'JPG, PNG, or WebP · up to 5 MB'}</span>
+            </label>
+            {frontPreview && (
+              <div className="custom-design-preview">
+                <img src={frontPreview} alt="Front design preview" />
+                <button type="button" onClick={() => setFrontFile(null)}>REMOVE</button>
+              </div>
+            )}
+          </div>
+          <div className="custom-design-file-wrap">
+            <label className="custom-design-file">
+              BACK DESIGN IMAGE (OPTIONAL)
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => setBackFile(event.target.files?.[0] ?? null)}
+              />
+              <span>{backFile ? `${backFile.name} · ${(backFile.size / 1024 / 1024).toFixed(1)} MB` : 'JPG, PNG, or WebP · up to 5 MB'}</span>
+            </label>
+            {backPreview && (
+              <div className="custom-design-preview">
+                <img src={backPreview} alt="Back design preview" />
+                <button type="button" onClick={() => setBackFile(null)}>REMOVE</button>
+              </div>
+            )}
+          </div>
           {message && <p className="custom-design-message" role="alert">{message}</p>}
           <button className="outline custom-design-submit" type="submit" disabled={busy}>
             {busy ? 'SENDING REQUEST…' : 'SEND CUSTOM DESIGN REQUEST →'}

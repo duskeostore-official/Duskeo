@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MODAL_CLOSE_MS } from '../../constants/site'
+import { recordRecentlyViewed } from '../../hooks/useRecentlyViewed'
 import type { Product } from '../../types'
 import { useCatalog } from '../catalog/useCatalog'
 import { ProductModalContext, type ModalTransition } from './productModalContext'
 
-/** History-state key holding how many popup items are open at that entry. */
 const DEPTH_KEY = 'duskeoModalDepth'
 
-const depthOf = (state: unknown) => (state as Record<string, number> | null)?.[DEPTH_KEY] ?? 0
+const depthOf = (state: unknown) => {
+  if (!state || typeof state !== 'object') return 0
+  const val = (state as Record<string, unknown>)[DEPTH_KEY]
+  return typeof val === 'number' && Number.isFinite(val) ? val : 0
+}
+
+const mergeHistoryState = (depth: number) => ({
+  ...(history.state && typeof history.state === 'object' ? history.state : {}),
+  [DEPTH_KEY]: depth,
+})
 
 /**
- * Product popup stack, kept in sync with browser history: each opened item
- * adds a history entry, so the browser / phone back gesture steps back
- * through the stack exactly like the popup's own BACK button.
+ * Product popup stack, kept in sync with browser history without wiping existing state keys.
  */
 export function ProductModalProvider({ children }: { children: ReactNode }) {
   const catalog = useCatalog()
@@ -27,7 +34,6 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
     setStack(next)
   }, [])
 
-  // Browser back/forward (and our own back/close, which go through history).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       const current = stackRef.current
@@ -36,6 +42,7 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
       if (depth === 0) {
         stackRef.current = []
         setClosing(true)
+        window.clearTimeout(closeTimer.current)
         closeTimer.current = window.setTimeout(() => {
           setStack([])
           setClosing(false)
@@ -56,7 +63,8 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
     (slug: string) => {
       window.clearTimeout(closeTimer.current)
       setClosing(false)
-      history.pushState({ [DEPTH_KEY]: 1 }, '')
+      recordRecentlyViewed(slug)
+      history.pushState(mergeHistoryState(1), '')
       setTransition('open')
       commit([slug])
     },
@@ -65,8 +73,9 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback(
     (slug: string) => {
+      recordRecentlyViewed(slug)
       const next = [...stackRef.current, slug]
-      history.pushState({ [DEPTH_KEY]: next.length }, '')
+      history.pushState(mergeHistoryState(next.length), '')
       setTransition('push')
       commit(next)
     },
@@ -82,9 +91,14 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
     if (depth) history.go(-depth)
   }, [])
 
+  const resolvedStack = useMemo(
+    () => stack.map(catalog.findProduct).filter((p): p is Product => !!p),
+    [stack, catalog.findProduct],
+  )
+
   const value = useMemo(
     () => ({
-      stack: stack.map(catalog.findProduct).filter((p): p is Product => !!p),
+      stack: resolvedStack,
       transition,
       closing,
       open,
@@ -92,7 +106,7 @@ export function ProductModalProvider({ children }: { children: ReactNode }) {
       back,
       close,
     }),
-    [stack, transition, closing, open, push, back, close, catalog.findProduct],
+    [resolvedStack, transition, closing, open, push, back, close],
   )
 
   return <ProductModalContext.Provider value={value}>{children}</ProductModalContext.Provider>

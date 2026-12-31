@@ -6,6 +6,7 @@ import './StoryPage.css'
 export function StoryPage() {
   return (
     <main id="story-view" className="story-page-main">
+      <a className="page-back" href={ROUTES.top} style={{ margin: '18px 0 0 24px' }}>← BACK TO DUSKEO</a>
       <section className="story-page-hero">
         <div className="story-page-glow" />
         <div className="story-page-botanical story-page-botanical-left" aria-hidden="true">

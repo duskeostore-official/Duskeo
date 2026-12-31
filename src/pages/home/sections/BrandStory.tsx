@@ -6,7 +6,7 @@ import './BrandStory.css'
 export function BrandStory() {
   return (
     <section className="story" id="story">
-      <img className="story-bg" src={storyBg} alt="" />
+      <img className="story-bg" src={storyBg} alt="" loading="lazy" decoding="async" />
       <div className="story-inner">
         <img className="story-logo" src={logo} alt="DUSKEO official logo" loading="lazy" decoding="async" />
         <h2>A MINDSET BEYOND FASHION.</h2>

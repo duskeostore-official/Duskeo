@@ -8,10 +8,13 @@ import { ProfileDrawer } from './components/profile/ProfileDrawer'
 import { LogoFilters } from './components/theme/LogoFilters'
 import { ROUTES } from './constants/routes'
 import { DEFAULT_TITLE, titleFor } from './constants/site'
+import { useCart } from './context/cart/useCart'
 import { useCatalog } from './context/catalog/useCatalog'
 import { STORE_COLLECTIONS } from './data/campaignCollections'
 import { POLICIES } from './data/policies'
 import { useHashRoute } from './hooks/useHashRoute'
+import { recordRecentlyViewed } from './hooks/useRecentlyViewed'
+import { isSupabaseConfigured } from './lib/supabase'
 import { HomePage } from './pages/home/HomePage'
 import './pages/home/WomenComingSoon.css'
 import type { Product, Route } from './types'
@@ -52,8 +55,10 @@ function pageTitle(route: Route, findProduct: (slug: string) => { name: string }
     case 'search':
       if (route.mode === 'explore') return titleFor('Explore the Collection')
       return titleFor(route.query ? `Search: ${route.query}` : 'Search')
-    case 'product':
-      return titleFor(findProduct(route.slug)!.name)
+    case 'product': {
+      const product = findProduct(route.slug)
+      return titleFor(product?.name ?? 'Product')
+    }
     case 'policy':
       return titleFor(POLICIES.find((p) => p.id === route.policyId)?.navLabel ?? 'Policies')
     case 'campaign':
@@ -76,15 +81,17 @@ function CurrentPage({
     case 'story':
       return <StoryPage />
     case 'women':
-      return <main className="women-coming-soon">
-        <div>
-          <span className="page-kicker">DUSKEO WOMEN</span>
-          <h1>THE WOMEN’S COLLECTION</h1>
-          <p>Something new is on its way.</p>
-          <span className="women-coming-soon-label">COMING SOON</span>
-          <a className="outline" href={ROUTES.top}>BACK TO MEN’S COLLECTION</a>
-        </div>
-      </main>
+      return (
+        <main className="women-coming-soon">
+          <div>
+            <span className="page-kicker">DUSKEO WOMEN</span>
+            <h1>THE WOMEN’S COLLECTION</h1>
+            <p>Something new is on its way.</p>
+            <span className="women-coming-soon-label">COMING SOON</span>
+            <a className="outline" href={ROUTES.top}>BACK TO MEN’S COLLECTION</a>
+          </div>
+        </main>
+      )
     case 'faq':
       return <FaqPage />
     case 'customDesign':
@@ -98,10 +105,12 @@ function CurrentPage({
     case 'addresses':
       return <AddressesPage onOpenProfile={onOpenProfile} />
     case 'search':
-      // Re-mount on real navigation to a new query (typing only replaces the URL).
       return <SearchPage key={`${route.mode}-${route.query}`} initialQuery={route.query} mode={route.mode} />
-    case 'product':
-      return <ProductPage key={route.slug} product={findProduct(route.slug)!} />
+    case 'product': {
+      const product = findProduct(route.slug)
+      if (!product) return <HomePage />
+      return <ProductPage key={route.slug} product={product} />
+    }
     case 'policy':
       return <PoliciesPage policyId={route.policyId} />
     case 'campaign':
@@ -115,23 +124,36 @@ function CurrentPage({
 
 export default function App() {
   const catalog = useCatalog()
+  const cart = useCart()
   const { hash, route } = useHashRoute(catalog.products)
   const [profileOpen, setProfileOpen] = useState(false)
+  const closeCart = cart.close
   const anchor = route.view === 'home' ? route.anchor : undefined
+  const womenActive = route.view === 'women'
   const isAdminPath =
     window.location.pathname === '/admin' ||
     window.location.pathname === '/admin/' ||
     hash.toLowerCase() === ROUTES.admin
 
-  // Title + scroll position whenever the route changes.
+  useEffect(() => {
+    const onNavigate = () => {
+      closeCart()
+      setProfileOpen(false)
+    }
+    window.addEventListener('hashchange', onNavigate)
+    return () => window.removeEventListener('hashchange', onNavigate)
+  }, [closeCart])
+
   useEffect(() => {
     if (isAdminPath) {
       document.title = titleFor('Admin')
       return
     }
     document.title = pageTitle(route, catalog.findProduct)
+    if (route.view === 'product') {
+      recordRecentlyViewed(route.slug)
+    }
     if (anchor) {
-      // The home view may have just mounted, so scroll after it renders.
       requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' }))
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' })
@@ -154,8 +176,13 @@ export default function App() {
   return (
     <>
       <LogoFilters />
-      <Header onOpenProfile={() => setProfileOpen(true)} />
-      <Suspense fallback={<main className="page-loading" aria-label="Loading page" />}>
+      {!isSupabaseConfigured && (
+        <div className="env-warning-banner" role="alert">
+          Store backend is not configured. Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> to enable live stock, accounts, and checkout.
+        </div>
+      )}
+      <Header womenActive={womenActive} onOpenProfile={() => setProfileOpen(true)} />
+      <Suspense fallback={<main className="page-loading" aria-label="Loading page"><span className="loading-spinner" aria-hidden="true" /></main>}>
         <CurrentPage route={route} findProduct={catalog.findProduct} onOpenProfile={() => setProfileOpen(true)} />
       </Suspense>
       <Footer />

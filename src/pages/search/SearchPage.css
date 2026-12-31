@@ -923,7 +923,7 @@
 
   .search-bar input {
     padding: 12px 10px;
-    font-size: 14px; /* ≥14px stops iOS zooming into the field */
+    font-size: 16px; /* Prevents iOS Safari auto-zoom */
   }
 
   .search-popular {
@@ -979,28 +979,28 @@
   }
 
   .results {
-    --cols: 4;
+    --cols: 2;
   }
 
   .results-grid {
-    gap: 16px 8px;
+    gap: 18px 10px;
     padding-block: 16px;
   }
 
   .results-grid .product-card .product-name {
-    font-size: 7px;
-    letter-spacing: 0.08em;
-    margin-top: 10px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    margin-top: 8px;
   }
 
   .results-grid .product-card .add {
-    padding: 8px 4px;
-    font-size: 7px;
+    padding: 9px 6px;
+    font-size: 9px;
   }
 
   .results-rail {
-    --card-w: 21vw;
-    --card-gap: 8px;
+    --card-w: 44vw;
+    --card-gap: 10px;
 
     margin-inline: calc(-1 * var(--search-pad));
     padding-inline: 0;

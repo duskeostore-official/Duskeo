@@ -15,9 +15,11 @@ const safeEqual = (left: string, right: string) => {
 }
 
 const toPaise = (amount: string) => {
-  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null
-  const [rupees, fraction = ''] = amount.split('.')
-  const paise = Number(rupees) * 100 + Number(fraction.padEnd(2, '0'))
+  const trimmed = amount.trim()
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return null
+  const [rupees, fraction = ''] = trimmed.split('.')
+  if (fraction.length > 2 && !/^0+$/.test(fraction.slice(2))) return null
+  const paise = Number(rupees) * 100 + Number(fraction.slice(0, 2).padEnd(2, '0'))
   return Number.isSafeInteger(paise) && paise > 0 ? paise : null
 }
 
@@ -55,6 +57,15 @@ Deno.serve(async (request) => {
   }
   if (environment !== 'test' && environment !== 'production') {
     return errorResponse('Invalid PayU environment configuration.', 500)
+  }
+  let validatedStoreUrl: URL
+  try {
+    validatedStoreUrl = new URL(storeUrl)
+  } catch {
+    return errorResponse('STORE_URL is invalid.', 500)
+  }
+  if (validatedStoreUrl.protocol !== 'https:' && validatedStoreUrl.hostname !== 'localhost') {
+    return errorResponse('STORE_URL must use HTTPS.', 500)
   }
 
   let fields: PayUFields
@@ -94,8 +105,8 @@ Deno.serve(async (request) => {
   if (!order || !payment || payment.order_id !== order.id || payment.amount_paise !== order.total_paise) {
     return errorResponse('PayU response does not match an order.', 400)
   }
-  if (payment.status === 'captured') {
-    const state = order.status === 'placed' || order.status === 'completed' ? 'success' : 'refunded'
+  if (payment.status === 'captured' || payment.status === 'refunded' || payment.status === 'partially_refunded') {
+    const state = payment.status === 'captured' && (order.status === 'placed' || order.status === 'completed') ? 'success' : 'refunded'
     return redirect(resultUrl(storeUrl, order.id, state))
   }
   const normalizedStatus = status.toLowerCase()
@@ -131,6 +142,7 @@ Deno.serve(async (request) => {
     })
     let verified: {
       status?: string
+      txnid?: string
       amt?: string | number
       amount?: string | number
       mihpayid?: string
@@ -141,16 +153,22 @@ Deno.serve(async (request) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: verifyBody,
+        signal: AbortSignal.timeout(15000),
       })
       if (!verifyResponse.ok) return redirect(resultUrl(storeUrl, order.id, 'pending'))
       const verifyData = await verifyResponse.json() as {
+        status?: number
         transaction_details?: Record<string, {
           status?: string
+          txnid?: string
           amt?: string | number
           amount?: string | number
           mihpayid?: string
           mode?: string
         }>
+      }
+      if (verifyData.status !== undefined && Number(verifyData.status) !== 1) {
+        return redirect(resultUrl(storeUrl, order.id, 'pending'))
       }
       verified = verifyData.transaction_details?.[txnid]
     } catch {
@@ -158,7 +176,12 @@ Deno.serve(async (request) => {
     }
     const payuAmount = verified?.amt ?? verified?.amount
     const verifiedAmount = payuAmount === undefined ? null : toPaise(String(payuAmount))
-    if (verified?.status?.toLowerCase() !== 'success' || verifiedAmount === null || !verified.mihpayid) {
+    if (
+      verified?.status?.toLowerCase() !== 'success' ||
+      (verified.txnid && verified.txnid !== txnid) ||
+      verifiedAmount === null ||
+      !verified.mihpayid
+    ) {
       return redirect(resultUrl(storeUrl, order.id, 'pending'))
     }
     finalStatus = 'captured'

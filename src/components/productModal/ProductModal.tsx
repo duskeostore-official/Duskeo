@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useProductModal } from '../../context/productModal/useProductModal'
+import { useOverlayFocus } from '../../hooks/useOverlayFocus'
 import { ProductDetails } from '../../pages/product/components/ProductDetails'
 import { Recommendations } from '../../pages/product/components/Recommendations'
 import './ProductModal.css'
@@ -12,31 +13,13 @@ export function ProductModal() {
   const depth = stack.length
   const isOpen = depth > 0
 
-  // Lock page scroll behind the popup.
-  useEffect(() => {
-    if (!isOpen) return
-    const html = document.documentElement
-    const previous = html.style.overflow
-    html.style.overflow = 'hidden'
-    return () => {
-      html.style.overflow = previous
-    }
-  }, [isOpen])
-
-  // Esc closes.
-  useEffect(() => {
-    if (!isOpen) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, close])
+  useOverlayFocus(isOpen, panelRef, close)
 
   // Each new item starts at the top, with focus inside the popup.
   useEffect(() => {
     const panel = panelRef.current
     if (!panel) return
     panel.scrollTo({ top: 0 })
-    panel.focus({ preventScroll: true })
   }, [current?.slug, depth])
 
   if (!current) return null
@@ -54,6 +37,7 @@ export function ProductModal() {
       <div className="pmodal-panel" ref={panelRef} tabIndex={-1}>
         <div className="pmodal-bar">
           <button
+            type="button"
             className="pmodal-back"
             onClick={back}
             aria-label={previous ? `Back to ${previous.name}` : 'Close product'}
@@ -74,7 +58,7 @@ export function ProductModal() {
             ))}
           </span>
 
-          <button className="pmodal-close" onClick={close} aria-label="Close">
+          <button type="button" className="pmodal-close" onClick={close} aria-label="Close">
             ×
           </button>
         </div>

@@ -7,9 +7,12 @@ import { ThemeContext } from './themeContext'
 
 const themeNames = Object.keys(THEMES) as ThemeName[]
 
+const isThemeName = (value: string | null): value is ThemeName =>
+  !!value && Object.prototype.hasOwnProperty.call(THEMES, value)
+
 const initialTheme = (): ThemeName => {
   const saved = readString(STORAGE_KEYS.theme)
-  return saved && saved in THEMES ? (saved as ThemeName) : DEFAULT_THEME
+  return isThemeName(saved) ? saved : DEFAULT_THEME
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -28,6 +31,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.bg)
     writeString(STORAGE_KEYS.theme, themeName)
   }, [palette, themeName])
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.theme && isThemeName(e.newValue)) {
+        setThemeName(e.newValue)
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const toggleTheme = useCallback(() => {
     setThemeName((current) => themeNames[(themeNames.indexOf(current) + 1) % themeNames.length])

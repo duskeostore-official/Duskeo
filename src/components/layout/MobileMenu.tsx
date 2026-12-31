@@ -1,31 +1,21 @@
-import { useEffect } from 'react'
+import { useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { AccountSections } from '../account/AccountSections'
 import { ROUTES } from '../../constants/routes'
+import { useOverlayFocus } from '../../hooks/useOverlayFocus'
+import { AccountSections } from '../account/AccountSections'
 import './MobileMenu.css'
 
 interface MobileMenuProps {
   open: boolean
+  womenActive: boolean
   onClose: () => void
   onOpenProfile: () => void
 }
 
 /** Phone menu (☰): slides in from the left with the account sections stacked vertically. */
-export function MobileMenu({ open, onClose, onOpenProfile }: MobileMenuProps) {
-  const womenActive = window.location.hash.toLowerCase() === ROUTES.women
-
-  useEffect(() => {
-    if (!open) return
-    const html = document.documentElement
-    const previous = html.style.overflow
-    html.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => {
-      html.style.overflow = previous
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
+export function MobileMenu({ open, womenActive, onClose, onOpenProfile }: MobileMenuProps) {
+  const panelRef = useRef<HTMLElement>(null)
+  useOverlayFocus(open, panelRef, onClose)
 
   const signIn = () => {
     onClose()
@@ -34,7 +24,7 @@ export function MobileMenu({ open, onClose, onOpenProfile }: MobileMenuProps) {
 
   return createPortal(
     <div className={`mmenu${open ? ' open' : ''}`} aria-hidden={!open} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="mmenu-panel" role="dialog" aria-modal="true" aria-label="Menu">
+      <aside ref={panelRef} className="mmenu-panel" role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1}>
         <div className="mmenu-head">
           <strong>MENU</strong>
           <button type="button" className="mmenu-close" aria-label="Close menu" onClick={onClose}>

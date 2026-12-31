@@ -27,6 +27,12 @@ export function AdminGate({ onClose }: { onClose: () => void }) {
     void checkSession()
   }, [])
 
-  if (checking) return null
+  if (checking) {
+    return (
+      <main className="page-loading" aria-label="Verifying admin access">
+        <span className="loading-spinner" aria-hidden="true" />
+      </main>
+    )
+  }
   return signedIn ? <InventoryAdmin onClose={onClose} /> : <AdminLogin onSuccess={() => setSignedIn(true)} onCancel={onClose} />
 }

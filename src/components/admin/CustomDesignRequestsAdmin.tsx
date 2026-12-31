@@ -48,18 +48,22 @@ export function CustomDesignRequestsAdmin() {
         : Promise.resolve(null),
     ]))
     const nextUrls: Record<number, { front?: string; back?: string }> = {}
+    const imageErrors: string[] = []
     for (let index = 0; index < loadedRequests.length; index++) {
       const request = loadedRequests[index]
       const frontImage = signedImages[index * 2]
       const backImage = signedImages[index * 2 + 1]
       if (frontImage?.error || backImage?.error) {
         const imageError = frontImage?.error ?? backImage?.error
-        setError(`Requests loaded, but an uploaded design image could not be opened: ${imageError.message}`)
+        imageErrors.push(imageError.message)
       }
       nextUrls[request.id] = {
         front: frontImage && !frontImage.error ? frontImage.data.signedUrl : undefined,
         back: backImage && !backImage.error ? backImage.data.signedUrl : undefined,
       }
+    }
+    if (imageErrors.length) {
+      setError(`Requests loaded, but ${imageErrors.length} image(s) could not be opened: ${imageErrors[0]}`)
     }
     setRequests(loadedRequests)
     setImageUrls(nextUrls)
@@ -121,8 +125,8 @@ export function CustomDesignRequestsAdmin() {
                 </select>
               </header>
               <p>
-                <a href={`mailto:${encodeURIComponent(request.email)}`}>{request.email}</a>
-                {request.phone && <> · <a href={`tel:${encodeURIComponent(request.phone)}`}>{request.phone}</a></>}
+                <a href={`mailto:${request.email}`}>{request.email}</a>
+                {request.phone && <> · <a href={`tel:${request.phone.replace(/\s+/g, '')}`}>{request.phone}</a></>}
               </p>
               <p>{request.garment}{request.size ? ` · Size ${request.size}` : ''}</p>
               <p className="custom-request-details">{request.details}</p>

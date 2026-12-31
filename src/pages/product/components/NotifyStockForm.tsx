@@ -10,7 +10,7 @@ interface NotifyStockFormProps {
 
 export function NotifyStockForm({ product, size, visible }: NotifyStockFormProps) {
   const [email, setEmail] = useState('')
-  const [result, setResult] = useState('')
+  const [savedFor, setSavedFor] = useState<{ size: Size; message: string; isError: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent) => {
@@ -23,14 +23,20 @@ export function NotifyStockForm({ product, size, visible }: NotifyStockFormProps
       size,
       email: trimmed,
     })
-    setResult(error ? 'Could not save your request. Please try again.' : 'Restock request saved.')
+    setSavedFor({
+      size,
+      message: error ? 'Could not save your request. Please try again.' : `Restock request saved for size ${size}.`,
+      isError: Boolean(error),
+    })
     if (!error) setEmail('')
     setBusy(false)
   }
 
+  const activeMessage = savedFor?.size === size ? savedFor : null
+
   return (
     <form className={`notify-stock${visible ? ' show' : ''}`} onSubmit={submit}>
-      <p>This size is currently sold out. Leave your email and we’ll save a restock request.</p>
+      <p>Size {size} is currently sold out. Leave your email and we’ll notify you when it’s back.</p>
       <input
         type="email"
         name="email"
@@ -40,8 +46,16 @@ export function NotifyStockForm({ product, size, visible }: NotifyStockFormProps
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
-      <button type="submit" disabled={busy}>{busy ? 'SAVING…' : 'NOTIFY ME WHEN AVAILABLE'}</button>
-      <p className="notify-result" aria-live="polite">{result}</p>
+      <button type="submit" disabled={busy}>
+        {busy ? 'SAVING…' : 'NOTIFY ME WHEN AVAILABLE'}
+      </button>
+      <p
+        className="notify-result"
+        aria-live="polite"
+        style={activeMessage ? { color: activeMessage.isError ? 'var(--c-error)' : 'var(--c-success)' } : undefined}
+      >
+        {activeMessage?.message ?? ''}
+      </p>
     </form>
   )
 }

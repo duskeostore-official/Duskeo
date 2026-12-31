@@ -22,7 +22,6 @@ const TEE_SPECS: ProductSpec[] = [
   { label: 'FIT', value: 'OVERSIZED' },
   { label: 'FABRIC FINISH', value: 'REGULAR BLACK' },
   { label: 'FABRIC', value: 'COTTON · 180 GSM' },
-  { label: 'FIT', value: 'OVERSIZED' },
 ]
 
 const REAL_PRODUCTS: Product[] = [

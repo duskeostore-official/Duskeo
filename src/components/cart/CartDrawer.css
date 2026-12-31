@@ -1,16 +1,97 @@
 /* Sizes are in em, so everything follows the bag's fluid text size (see Drawer.css). */
 
-/* The list scrolls; the subtotal and checkout actions stay in view. */
+.cart-shipping-bar {
+  flex: none;
+  padding: 0.75em 0 0.9em;
+  border-bottom: 1px solid var(--c-line);
+  font-size: 0.72em;
+  letter-spacing: 0.14em;
+  color: var(--c-text-soft);
+}
+
+.cart-shipping-bar.is-unlocked {
+  color: var(--c-success);
+}
+
+.cart-shipping-track {
+  margin-top: 0.55em;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--c-line);
+  overflow: hidden;
+}
+
+.cart-shipping-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--c-text-strong);
+  transition: width 0.45s var(--ease-apple);
+}
+
+.cart-shipping-bar.is-unlocked .cart-shipping-fill {
+  background: var(--c-success);
+}
+
 .cart-items {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
 }
 
-.cart-empty {
-  margin: 3em 0;
+.cart-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.9em;
+  padding: 2em 0;
   text-align: center;
-  color: var(--c-muted);
+}
+
+.cart-empty {
+  margin: 0;
+  font-size: 1.1em;
+  color: var(--c-text-strong);
+  letter-spacing: 0.08em;
+}
+
+.cart-empty-picks {
+  width: 100%;
+  margin-top: 1.2em;
+  padding-top: 1.2em;
+  border-top: 1px solid var(--c-line);
+}
+
+.cart-empty-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75em;
+  margin-top: 0.9em;
+}
+
+.cart-pick {
+  border: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
+  padding: 0.5em;
+  display: grid;
+  align-content: start;
+  gap: 0.4em;
+  text-align: left;
+  font-size: 0.7em;
+}
+
+.cart-pick img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.84 / 1;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 6px;
+}
+
+.cart-pick span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cart-line {
@@ -39,9 +120,13 @@
 }
 
 .cart-line-name {
-  font-size: 1.05em;
+  font-size: 1.02em;
   letter-spacing: 0.06em;
   overflow-wrap: anywhere;
+}
+
+.cart-line-name:hover {
+  text-decoration: underline;
 }
 
 .cart-line-price {
@@ -58,8 +143,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.7em 1em;
-  margin-top: 0.7em;
+  gap: 0.65em 0.9em;
+  margin-top: 0.6em;
 }
 
 .cart-size {
@@ -73,12 +158,12 @@
 
 .cart-size select {
   font: inherit;
-  font-size: 1.2em;
+  font-size: 1.15em;
   letter-spacing: 0.05em;
   color: var(--c-text-strong);
   background: var(--c-bg-media);
   border: 1px solid var(--c-border-input);
-  padding: 0.45em 2em 0.45em 0.8em;
+  padding: 0.4em 2em 0.4em 0.75em;
   appearance: none;
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
@@ -108,8 +193,13 @@
   font-size: 1em;
 }
 
-.cart-qty button:hover {
+.cart-qty button:hover:not(:disabled) {
   background: rgba(var(--c-shade-rgb), 0.25);
+}
+
+.cart-qty button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
 }
 
 .cart-qty span {
@@ -122,22 +212,64 @@
   background: none;
   color: var(--c-muted);
   text-decoration: underline;
-  font-size: 0.7em;
+  font-size: 0.68em;
   letter-spacing: 0.12em;
   padding: 0.4em 0;
+}
+
+.cart-remove:hover {
+  color: var(--c-text-strong);
+}
+
+.cart-limit-note {
+  font-size: 0.72em;
+  color: var(--c-warning);
+  letter-spacing: 0.04em;
 }
 
 .cart-foot {
   flex: none;
   border-top: 1px solid var(--c-border-strong);
+  padding-top: 0.9em;
+}
+
+.cart-totals {
+  display: grid;
+  gap: 0.4em;
+  margin-bottom: 0.8em;
+}
+
+.cart-total-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82em;
+  letter-spacing: 0.1em;
+  color: var(--c-muted);
 }
 
 .cart-foot .drawer-total {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin: 1.1em 0;
+  margin: 0.45em 0 0;
+  padding-top: 0.55em;
+  border-top: 1px solid var(--c-line);
   font-size: 1.15em;
+}
+
+button.outline.cart-primary-cta,
+.drawer button.outline.cart-primary-cta {
+  background: var(--c-inverse);
+  color: var(--c-on-inverse);
+  border: 1px solid var(--c-inverse);
+  font-weight: 600;
+}
+
+button.outline.cart-primary-cta:hover:not(:disabled),
+.drawer button.outline.cart-primary-cta:hover:not(:disabled) {
+  opacity: 0.88;
+  background: var(--c-inverse);
+  color: var(--c-on-inverse);
 }
 
 .cart-checkout {
@@ -172,7 +304,7 @@
 
 .cart-checkout-status {
   margin: 0;
-  color: var(--c-text-strong);
+  color: var(--c-error);
 }
 
 .cart-checkout-actions {
@@ -187,10 +319,9 @@
 
 .cart-checkout-button {
   width: 100%;
-  margin-bottom: 1em;
+  margin-bottom: 0.8em;
 }
 
-/* Phones: price total moves under the details. */
 @media (max-width: 600px) {
   .cart-line {
     grid-template-columns: 84px minmax(0, 1fr);
@@ -198,5 +329,9 @@
 
   .cart-line-total {
     grid-column: 2;
+  }
+
+  .cart-empty-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

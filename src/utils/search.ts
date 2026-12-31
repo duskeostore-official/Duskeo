@@ -8,27 +8,65 @@ export interface ScoredProduct {
   score: number
 }
 
-const words = (text: string) => text.toLowerCase().split(/[^a-z0-9₹]+/).filter(Boolean)
+const SYNONYMS: Record<string, string[]> = {
+  tee: ['tee', 'tshirt', 't-shirt', 'shirt'],
+  tees: ['tee', 'tshirt', 't-shirt', 'shirt'],
+  tshirt: ['tee', 'tshirt', 't-shirt', 'shirt'],
+  tshirts: ['tee', 'tshirt', 't-shirt', 'shirt'],
+  't-shirt': ['tee', 'tshirt', 't-shirt', 'shirt'],
+  't-shirts': ['tee', 'tshirt', 't-shirt', 'shirt'],
+  oversize: ['oversized', 'oversize', 'baggy'],
+  oversized: ['oversized', 'oversize', 'baggy'],
+  baggy: ['oversized', 'baggy'],
+  blk: ['black'],
+  black: ['black'],
+  ronin: ['ronin', 'samurai'],
+  japanese: ['japanese', 'samurai', 'anime'],
+}
+
+const tokenize = (text: string) => {
+  const normalized = text
+    .toLowerCase()
+    .replace(/\bt[\s-]?shirts?\b/g, 'tshirt')
+  return normalized.split(/[^a-z0-9₹-]+/).filter(Boolean)
+}
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function fieldScore(text: string, variant: string, baseWeight: number): number {
+  if (!text.includes(variant)) return 0
+  const boundary = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(variant)}(?:$|[^a-z0-9])`)
+  if (boundary.test(text)) return baseWeight * 2
+  return baseWeight
+}
 
 /**
- * Text search. Each query word must appear somewhere; matches in the name
- * count most, then theme, then the rest of the copy. An empty query
- * returns everything.
+ * Text search with synonym expansion ("tee" ↔ "t-shirt") and word-boundary weighting.
+ * Matches in the name count most, then theme, then the rest of the copy.
  */
 export function searchProducts(products: Product[], query: string): ScoredProduct[] {
-  const terms = words(query)
+  const terms = tokenize(query)
   if (!terms.length) return products.map((product) => ({ product, score: 0 }))
 
   return products
     .map((product) => {
-      const name = product.name.toLowerCase()
+      const name = product.name.toLowerCase().replace(/\bt[\s-]?shirts?\b/g, 'tshirt')
       const theme = product.theme.toLowerCase()
-      const rest = [product.kicker, product.description, ...product.specs.map((s) => s.value)].join(' ').toLowerCase()
+      const rest = [product.kicker, product.description, ...product.specs.map((s) => s.value)]
+        .join(' ')
+        .toLowerCase()
+        .replace(/\bt[\s-]?shirts?\b/g, 'tshirt')
+
       let score = 0
       for (const term of terms) {
-        const s = (name.includes(term) ? 3 : 0) + (theme.includes(term) ? 2 : 0) + (rest.includes(term) ? 1 : 0)
-        if (!s) return null
-        score += s
+        const variants = SYNONYMS[term] ?? [term]
+        let best = 0
+        for (const variant of variants) {
+          const s = fieldScore(name, variant, 3) + fieldScore(theme, variant, 2) + fieldScore(rest, variant, 1)
+          if (s > best) best = s
+        }
+        if (!best) return null
+        score += best
       }
       return { product, score }
     })
@@ -49,7 +87,6 @@ export function applyFilters(results: ScoredProduct[], filters: SearchFilters, q
 }
 
 export function sortResults(results: ScoredProduct[], sort: SortKey): Product[] {
-  // Copy with original index so ties keep catalog order.
   const indexed = results.map((r, i) => ({ ...r, i }))
   const by: Record<SortKey, (a: (typeof indexed)[number], b: (typeof indexed)[number]) => number> = {
     relevance: (a, b) => b.score - a.score || a.i - b.i,
@@ -62,12 +99,23 @@ export function sortResults(results: ScoredProduct[], sort: SortKey): Product[] 
 }
 
 const DAY_MS = 86_400_000
-const newestLaunch = Math.max(...PRODUCTS.map((p) => Date.parse(p.launchedAt)))
+const fallbackNewest = Math.max(
+  0,
+  ...PRODUCTS.map((p) => Date.parse(p.launchedAt)).filter((t) => Number.isFinite(t)),
+)
 
 /** True for products from the latest drop window (NEW badge). */
-export const isNewProduct = (p: Product) => newestLaunch - Date.parse(p.launchedAt) <= NEW_WINDOW_DAYS * DAY_MS
+export const isNewProduct = (p: Product, catalog?: Product[]) => {
+  const launched = Date.parse(p.launchedAt)
+  if (!Number.isFinite(launched)) return false
+  const newest = catalog?.length
+    ? Math.max(0, ...catalog.map((item) => Date.parse(item.launchedAt)).filter((t) => Number.isFinite(t)))
+    : Math.max(fallbackNewest, launched)
+  const diff = newest - launched
+  return diff >= 0 && diff <= NEW_WINDOW_DAYS * DAY_MS
+}
 
-export const activeFilterCount =(f: SearchFilters) =>
+export const activeFilterCount = (f: SearchFilters) =>
   f.themes.length + f.prices.length + f.sizes.length + (f.inStockOnly ? 1 : 0)
 
 /** Adds the value if missing, removes it if present. */

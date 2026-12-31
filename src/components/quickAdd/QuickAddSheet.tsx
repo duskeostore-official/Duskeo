@@ -42,6 +42,11 @@ export function QuickAddSheet({ product, open, onClose }: QuickAddSheetProps) {
   const [checking, setChecking] = useState(false)
   const [size, setSize] = useState<Size | null>(null)
   const [status, setStatus] = useState('')
+  const closeTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
+  }, [])
 
   const check = useCallback(
     async (pin: string) => {
@@ -98,13 +103,18 @@ export function QuickAddSheet({ product, open, onClose }: QuickAddSheetProps) {
 
   const addToBag = () => {
     if (!size || !isAvailable(size)) return
-    if (!cart.canAdd(product.name, size)) {
-      setStatus(`You already have 10 of size ${size} in your bag.`)
+    const res = cart.add(product.name, size, product.price)
+    if (!res.ok) {
+      setStatus(
+        res.reason === 'stock'
+          ? `Only ${res.maxQty ?? 0} available in size ${size}.`
+          : `You already have the maximum (${res.maxQty ?? 10}) of size ${size} in your bag.`,
+      )
       return
     }
-    cart.add(product.name, size, product.price)
     setStatus(`ADDED ✓ — ${product.name}, size ${size}`)
-    window.setTimeout(onClose, ADDED_FEEDBACK_MS)
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = window.setTimeout(onClose, ADDED_FEEDBACK_MS)
   }
 
   const viewDetails = () => {

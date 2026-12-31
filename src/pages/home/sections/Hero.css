@@ -179,26 +179,52 @@
   position: absolute;
   z-index: 4;
   left: 50%;
-  bottom: 22px;
+  bottom: 24px;
   display: flex;
-  gap: 9px;
+  align-items: center;
+  gap: 2px;
   transform: translateX(-50%);
 }
 
-.hero-dots button {
-  width: 8px;
-  height: 8px;
+.hero-dots .hero-dot {
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.38);
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 
-.hero-dots button.active {
+.hero-dots .hero-dot span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.38);
+  transition: width 0.25s var(--ease-apple), background-color 0.25s ease;
+}
+
+.hero-dots .hero-dot.active span {
   width: 24px;
   border-radius: 999px;
   background: #fff;
+}
+
+.hero-pause-btn {
+  margin-left: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 9px;
+  display: grid;
+  place-items: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -274,6 +300,7 @@
   }
 
   .hero-art::after {
+    mix-blend-mode: normal;
     background:
       linear-gradient(
         90deg,

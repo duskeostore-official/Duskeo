@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useOverlayFocus } from '../../hooks/useOverlayFocus'
 import './BottomSheet.css'
 
 interface BottomSheetProps {
@@ -6,26 +7,14 @@ interface BottomSheetProps {
   title: string
   onClose: () => void
   children: ReactNode
-  /** Sticky footer (e.g. "Show 12 results"). */
   footer?: ReactNode
-  /** Extra class on the overlay, for per-sheet sizing. */
   className?: string
 }
 
 /** Mobile panel that slides up from the bottom of the screen. */
 export function BottomSheet({ open, title, onClose, children, footer, className }: BottomSheetProps) {
-  useEffect(() => {
-    if (!open) return
-    const html = document.documentElement
-    const previous = html.style.overflow
-    html.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => {
-      html.style.overflow = previous
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
+  const panelRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(open, panelRef, onClose)
 
   return (
     <div
@@ -33,11 +22,18 @@ export function BottomSheet({ open, title, onClose, children, footer, className 
       aria-hidden={!open}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="sheet-panel" role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        ref={panelRef}
+        className="sheet-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
         <div className="sheet-grip" aria-hidden="true" />
         <div className="sheet-head">
           <strong>{title}</strong>
-          <button className="sheet-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="sheet-close" onClick={onClose} aria-label="Close">
             ×
           </button>
         </div>

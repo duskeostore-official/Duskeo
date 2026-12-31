@@ -1,13 +1,11 @@
-/** localStorage / sessionStorage keys (same as the original site). */
+/** localStorage / sessionStorage keys. */
 export const STORAGE_KEYS = {
-  inventory: 'duskeo_size_inventory_v1',
-  catalogCustom: 'duskeo_catalog_custom_v1',
-  catalogDeleted: 'duskeo_catalog_deleted_v1',
-  restockRequests: 'duskeo_restock_requests_v1',
-  adminPasscode: 'duskeo_admin_passcode_v1',
-  adminSession: 'duskeo_admin_session_v1',
   theme: 'duskeo_theme_v1',
   guestBag: 'duskeo_guest_bag_v1',
-  /** Last PIN code checked in the size picker. */
+  /** Last PIN code checked in the size picker / delivery check. */
   pincode: 'duskeo_pincode_v1',
+  /** Saved/wishlisted product slugs. */
+  wishlist: 'duskeo_wishlist_v1',
+  /** Recently viewed product slugs (most recent first). */
+  recentlyViewed: 'duskeo_recently_viewed_v1',
 } as const

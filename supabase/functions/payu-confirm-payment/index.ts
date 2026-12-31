@@ -18,9 +18,11 @@ const sha512 = async (value: string) => {
 }
 
 const toPaise = (amount: string) => {
-  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null
-  const [rupees, fraction = ''] = amount.split('.')
-  const paise = Number(rupees) * 100 + Number(fraction.padEnd(2, '0'))
+  const trimmed = amount.trim()
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return null
+  const [rupees, fraction = ''] = trimmed.split('.')
+  if (fraction.length > 2 && !/^0+$/.test(fraction.slice(2))) return null
+  const paise = Number(rupees) * 100 + Number(fraction.slice(0, 2).padEnd(2, '0'))
   return Number.isSafeInteger(paise) && paise > 0 ? paise : null
 }
 
@@ -54,7 +56,7 @@ Deno.serve(async (request) => {
   let orderId: number
   try {
     const body = await request.json() as { orderId?: unknown }
-    orderId = Number(body.orderId)
+    orderId = typeof body.orderId === 'number' ? body.orderId : Number.NaN
   } catch {
     return json({ error: 'Invalid payment verification request.' }, 400)
   }
@@ -88,7 +90,13 @@ Deno.serve(async (request) => {
   if (!payment || payment.status === 'created' && !payment.provider_order_id) {
     return json({ status: order.status === 'cancelled' ? 'cancelled' : 'pending' })
   }
-  if (payment.status === 'captured') return json({ status: 'confirmed' })
+  if (payment.status === 'captured') {
+    if (order.status === 'placed' || order.status === 'completed') return json({ status: 'confirmed' })
+    return json({ status: 'refunded' })
+  }
+  if (payment.status === 'refunded' || payment.status === 'partially_refunded') {
+    return json({ status: 'refunded' })
+  }
   if (payment.status === 'failed') return json({ status: 'failed' })
 
   const txnid = payment.provider_order_id
@@ -117,6 +125,7 @@ Deno.serve(async (request) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: verifyBody,
+      signal: AbortSignal.timeout(15000),
     })
     if (!response.ok) {
       console.error('PayU payment verification returned an unsuccessful HTTP status.', {
@@ -184,8 +193,14 @@ Deno.serve(async (request) => {
   })
   if (applyError) return json({ error: 'Could not finalize the PayU payment.' }, 500)
 
-  if (applied === 'placed' || applied === 'already_placed') return json({ status: 'confirmed' })
-  if (applied === 'amount_mismatch_refunded' || applied === 'late_payment_refunded' || applied === 'already_handled') {
+  const confirmed = applied === 'placed' || applied === 'already_placed'
+  if (confirmed) return json({ status: 'confirmed' })
+  if (
+    applied === 'amount_mismatch_refunded' ||
+    applied === 'late_payment_refunded' ||
+    applied === 'duplicate_payment_refunded' ||
+    applied === 'already_handled'
+  ) {
     return json({ status: 'refunded' })
   }
   return json({ status: 'pending' })

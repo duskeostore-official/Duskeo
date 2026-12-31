@@ -85,7 +85,11 @@ export function SearchPage({ initialQuery, mode }: SearchPageProps) {
 
   return (
     <main className={`search-page is-${mode}`}>
-      {isExplore && <SearchHero term={term} count={results.length} />}
+      {isExplore ? (
+        <SearchHero term={term} count={results.length} />
+      ) : (
+        <h1 className="sr-only">{term ? `Search results for ${term}` : 'Search DUSKEO collection'}</h1>
+      )}
 
       <div className="search-top">
         {/* Plain search focuses the box right away; explore leads with the hero. */}
@@ -120,9 +124,9 @@ export function SearchPage({ initialQuery, mode }: SearchPageProps) {
           <FilterPanel filters={filters} onChange={setFilters} pool={poolProducts} />
         </aside>
 
-        <section className="search-main" aria-live="polite">
+        <section className="search-main">
           <div className="search-summary">
-            <span>
+            <span aria-live="polite">
               SHOWING <b>{results.length}</b> {results.length === 1 ? 'ITEM' : 'ITEMS'}
               {!isExplore && term && <> FOR “{term}”</>}
             </span>

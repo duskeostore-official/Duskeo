@@ -44,6 +44,11 @@ export interface ThemePalette {
   inverse: string
   onInverse: string
 
+  /* Semantic feedback colors */
+  error: string
+  success: string
+  warning: string
+
   /* RGB triplets for rgba() */
   bgRgb: string
   shadeRgb: string
@@ -100,6 +105,10 @@ const dark: ThemePalette = {
   inverse: '#eee9df',
   onInverse: '#090909',
 
+  error: '#f28b82',
+  success: '#81c995',
+  warning: '#fdd663',
+
   bgRgb: '3, 3, 3',
   shadeRgb: '0, 0, 0',
   sheenRgb: '255, 255, 255',
@@ -137,6 +146,10 @@ const light: ThemePalette = {
 
   inverse: '#1a1814',
   onInverse: '#f6f3ec',
+
+  error: '#b42318',
+  success: '#137333',
+  warning: '#b06000',
 
   bgRgb: '246, 243, 236',
   shadeRgb: '0, 0, 0',

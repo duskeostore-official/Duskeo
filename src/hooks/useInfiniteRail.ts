@@ -68,7 +68,9 @@ export function useInfiniteRail({ speed, direction, phase = 0 }: RailOptions) {
     dragStartX: 0,
     dragStartOffset: 0,
     resumeAt: 0,
+    lastTransform: '',
   })
+  const dragCleanupRef = useRef<(() => void) | null>(null)
 
   const apply = useCallback(() => {
     const st = s.current
@@ -83,8 +85,11 @@ export function useInfiniteRail({ speed, direction, phase = 0 }: RailOptions) {
       const visible = Math.max(1, Math.floor((st.viewportWidth + gap) / st.step))
       shift = (st.viewportWidth - (visible * st.step - gap)) / 2
     }
+    const nextTransform = `translate3d(${shift - wrapped - w}px, 0, 0)`
+    if (nextTransform === st.lastTransform) return
+    st.lastTransform = nextTransform
     // One extra set on the left so there is never a gap before the first card.
-    track.style.transform = `translate3d(${shift - wrapped - w}px, 0, 0)`
+    track.style.transform = nextTransform
   }, [])
 
   const tweenTo = useCallback((to: number, duration: number, ease = easeOutExpo) => {
@@ -227,7 +232,8 @@ export function useInfiniteRail({ speed, direction, phase = 0 }: RailOptions) {
 
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || s.current.dragging) return
+      const pointerId = e.pointerId
       const st = s.current
       st.dragging = true
       st.dragged = false
@@ -237,12 +243,20 @@ export function useInfiniteRail({ speed, direction, phase = 0 }: RailOptions) {
       st.dragStartOffset = st.offset
 
       const move = (ev: globalThis.PointerEvent) => {
+        if (ev.pointerId !== pointerId) return
         const dx = ev.clientX - st.dragStartX
         if (Math.abs(dx) > DRAG_THRESHOLD) st.dragged = true
         st.offset = st.dragStartOffset - dx
         apply()
       }
-      const end = () => {
+      const cleanup = () => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
+        dragCleanupRef.current = null
+      }
+      const end = (ev: globalThis.PointerEvent) => {
+        if (ev.pointerId !== pointerId) return
         st.dragging = false
         const now = performance.now()
         if (st.stepMode && st.step) {
@@ -256,16 +270,17 @@ export function useInfiniteRail({ speed, direction, phase = 0 }: RailOptions) {
         } else {
           st.resumeAt = now + RAIL_RESUME_DELAY_MS
         }
-        window.removeEventListener('pointermove', move)
-        window.removeEventListener('pointerup', end)
-        window.removeEventListener('pointercancel', end)
+        cleanup()
       }
+      dragCleanupRef.current = cleanup
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', end)
       window.addEventListener('pointercancel', end)
     },
     [apply, tweenTo],
   )
+
+  useEffect(() => () => { dragCleanupRef.current?.() }, [])
 
   /** A drag must not also open the product under the pointer. */
   const onClickCapture = useCallback((e: MouseEvent) => {

@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useOverlayFocus } from '../../hooks/useOverlayFocus'
 import './Drawer.css'
 
 interface DrawerProps {
@@ -12,18 +13,8 @@ interface DrawerProps {
 
 /** Centered pop-up panel with a dimmed backdrop (bag, account). Fits the screen on phones. */
 export function Drawer({ open, title, onClose, children, size = 'small' }: DrawerProps) {
-  useEffect(() => {
-    if (!open) return
-    const html = document.documentElement
-    const previous = html.style.overflow
-    html.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => {
-      html.style.overflow = previous
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
+  const panelRef = useRef<HTMLDivElement>(null)
+  useOverlayFocus(open, panelRef, onClose)
 
   return (
     <div
@@ -31,10 +22,17 @@ export function Drawer({ open, title, onClose, children, size = 'small' }: Drawe
       aria-hidden={!open}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className={`drawer is-${size}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        ref={panelRef}
+        className={`drawer is-${size}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
         <div className="drawer-head">
           <strong>{title}</strong>
-          <button className="drawer-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="drawer-close" onClick={onClose} aria-label="Close">
             ×
           </button>
         </div>

@@ -87,7 +87,8 @@ export function CheckoutResultPage({
   useEffect(() => {
     if (!account.ready || !account.userId || !order || recoveryStarted.current) return
     const confirmed = order.status === 'placed' || order.status === 'completed'
-    if (!confirmed && state !== 'failed' && state !== 'refunded') return
+    const cancelledOrder = order.status === 'cancelled'
+    if (!confirmed && !cancelledOrder && state !== 'failed' && state !== 'refunded') return
 
     recoveryStarted.current = true
     try {

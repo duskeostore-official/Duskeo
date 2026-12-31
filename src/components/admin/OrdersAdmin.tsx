@@ -245,10 +245,7 @@ export function OrdersAdmin() {
 
   const printOrder = (orderId: number) => {
     setPrintingOrderId(orderId)
-    window.setTimeout(() => {
-      window.print()
-      setPrintingOrderId(null)
-    }, 0)
+    window.requestAnimationFrame(() => window.print())
   }
 
   return (

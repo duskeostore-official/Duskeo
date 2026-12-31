@@ -2,42 +2,57 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { supabase } from '../../lib/supabase'
 import type { Size, Stock } from '../../types'
 import { sanitizeStock, zeroStock } from '../../utils/inventory'
-import { InventoryContext } from './inventoryContext'
 import { useCatalog } from '../catalog/useCatalog'
+import { InventoryContext } from './inventoryContext'
 
 export function InventoryProvider({ children }: { children: ReactNode }) {
   const catalog = useCatalog()
   const productNames = useMemo(() => catalog.products.map((product) => product.name), [catalog.products])
   const [stock, setStock] = useState<Stock>(() => zeroStock(productNames))
-  const stockRef = useRef(stock)
+  const [ready, setReady] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const reqSeq = useRef(0)
+  const debounceTimer = useRef<number | undefined>(undefined)
 
   const load = useCallback(async () => {
-    // Shoppers get at most 10 per size; staff get the real on-hand count.
-    const { data, error } = await supabase.rpc('get_stock_levels')
-    if (error || !data) return
+    const seq = ++reqSeq.current
+    const { data, error: fetchError } = await supabase.rpc('get_stock_levels')
+    if (seq !== reqSeq.current) return
+    if (fetchError || !data) {
+      setError(fetchError?.message ?? 'Could not load stock availability.')
+      setLoading(false)
+      return
+    }
     const raw: Partial<Stock> = {}
     ;(data as { product_title: string; size_label: string; quantity: number }[]).forEach((row) => {
       raw[row.product_title] ??= {} as Record<Size, number>
       raw[row.product_title][row.size_label as Size] = Number(row.quantity) || 0
     })
-    const next = sanitizeStock(raw, productNames)
-    stockRef.current = next
-    setStock(next)
+    setStock(sanitizeStock(raw, productNames))
+    setError(null)
+    setReady(true)
+    setLoading(false)
   }, [productNames])
+
+  const scheduleLoad = useCallback(() => {
+    window.clearTimeout(debounceTimer.current)
+    debounceTimer.current = window.setTimeout(() => void load(), 250)
+  }, [load])
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0)
-    // inventory events reach staff only (RLS); shoppers refresh when products.in_stock / sizes change.
     const channel = supabase
       .channel('catalog-inventory')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, () => void load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => void load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, scheduleLoad)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, scheduleLoad)
       .subscribe()
     return () => {
       window.clearTimeout(initialLoad)
+      window.clearTimeout(debounceTimer.current)
       void supabase.removeChannel(channel)
     }
-  }, [load])
+  }, [load, scheduleLoad])
 
   const quantity = useCallback((product: string, size: Size) => stock[product]?.[size] ?? 0, [stock])
 
@@ -52,8 +67,8 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
           }))
         : [],
     )
-    const { error } = await supabase.rpc('admin_set_stock', { p_rows: rows })
-    if (error) return { ok: false, error: error.message }
+    const { error: updateError } = await supabase.rpc('admin_set_stock', { p_rows: rows })
+    if (updateError) return { ok: false, error: updateError.message }
     await load()
     return { ok: true }
   }, [catalog.products, load])
@@ -61,8 +76,8 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(async () => replace(zeroStock(productNames)), [productNames, replace])
 
   const value = useMemo(
-    () => ({ stock, quantity, replace, reset }),
-    [stock, quantity, replace, reset],
+    () => ({ stock, ready, loading, error, retry: () => void load(), quantity, replace, reset }),
+    [stock, ready, loading, error, load, quantity, replace, reset],
   )
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>

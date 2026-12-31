@@ -83,12 +83,12 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [pinLookup, setPinLookup] = useState('')
+  const [pinEditedByUser, setPinEditedByUser] = useState(false)
 
   const field = (key: keyof NewAddress) => (value: string) => setDraft((d) => ({ ...d, [key]: value }))
 
   useEffect(() => {
-    if (!/^[1-9][0-9]{5}$/.test(draft.pincode)) {
-      setPinLookup('')
+    if (!pinEditedByUser || !/^[1-9][0-9]{5}$/.test(draft.pincode)) {
       return
     }
 
@@ -149,15 +149,6 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
           state: INDIAN_STATES.includes(postOffice.State) ? postOffice.State : current.state,
         }))
         setPinLookup(`${place ? `${place}, ` : ''}${postOffice.State}`)
-        if (place && postOffice.State) {
-          await supabase.from('pincode_locations').upsert({
-            pincode: draft.pincode,
-            place,
-            district: postOffice.District ?? null,
-            state: postOffice.State,
-            updated_at: new Date().toISOString(),
-          })
-        }
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) {
           setPinLookup('Could not look up the PIN code. Please enter manually.')
@@ -169,7 +160,7 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [draft.pincode])
+  }, [draft.pincode, pinEditedByUser])
 
   const saveAddress = async (event: FormEvent) => {
     event.preventDefault()
@@ -192,6 +183,8 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
     setMakeDefault(true)
     setEditing('new')
     setStatus('')
+    setPinLookup('')
+    setPinEditedByUser(false)
   }
 
   const startEditing = (address: Address) => {
@@ -200,11 +193,15 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
     setMakeDefault(is_default)
     setEditing(id)
     setStatus('')
+    setPinLookup('')
+    setPinEditedByUser(false)
   }
 
   const closeForm = () => {
     setEditing(null)
     setDraft(EMPTY_ADDRESS)
+    setPinLookup('')
+    setPinEditedByUser(false)
   }
 
   const editingDefault = typeof editing === 'number' && !!account.addresses.find((a) => a.id === editing)?.is_default
@@ -259,12 +256,18 @@ export function AddressBook({ limit, onNavigate }: AddressBookProps) {
         />
         <input
           required
+          aria-label="PIN code"
           placeholder="PIN code"
           inputMode="numeric"
           autoComplete="postal-code"
           maxLength={6}
           value={draft.pincode}
-          onChange={(e) => field('pincode')(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
+            field('pincode')(digits)
+            setPinEditedByUser(true)
+            if (digits.length < 6) setPinLookup('')
+          }}
         />
       </div>
       {pinLookup && (

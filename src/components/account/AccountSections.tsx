@@ -112,7 +112,7 @@ export function AccountSections({ onSignIn, onNavigate }: AccountSectionsProps) 
                   autoComplete="tel-national"
                   inputMode="tel"
                   maxLength={16}
-                  placeholder="+259... or 10-digit number"
+                  placeholder="+91... or 10-digit number"
                 />
               </label>
               <label>
@@ -138,7 +138,7 @@ export function AccountSections({ onSignIn, onNavigate }: AccountSectionsProps) 
                   onChange={(event) => setProfileDraft((draft) => ({ ...draft, dateOfBirth: event.target.value }))}
                 />
               </label>
-              {profileStatus && <p className="acct-status">{profileStatus}</p>}
+              {profileStatus && <p className="acct-status" aria-live="polite">{profileStatus}</p>}
               <div className="acct-profile-actions">
                 <button type="button" className="outline" disabled={profileBusy} onClick={() => void saveProfile()}>
                   {profileBusy ? 'SAVING…' : 'SAVE'}
@@ -160,7 +160,7 @@ export function AccountSections({ onSignIn, onNavigate }: AccountSectionsProps) 
               <strong>{account.gender ? account.gender[0].toUpperCase() + account.gender.slice(1) : '—'}</strong>
               <span className="acct-label">Date of birth</span>
               <strong>{account.dateOfBirth || '—'}</strong>
-              {profileStatus && <p className="acct-status">{profileStatus}</p>}
+              {profileStatus && <p className="acct-status" aria-live="polite">{profileStatus}</p>}
               <button type="button" className="outline acct-profile-edit" onClick={openProfileEditor}>
                 EDIT PROFILE
               </button>

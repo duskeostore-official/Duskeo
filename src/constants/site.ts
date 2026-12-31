@@ -12,6 +12,11 @@ export const titleFor = (page: string) => `${page} — DUSKEO`
 /** Show placeholder tees from data/dummyProducts.ts during development previews. */
 export const SHOW_DUMMY_PRODUCTS = false
 
+/** Free shipping threshold & standard shipping fee (INR), kept in sync with Policies. */
+export const FREE_SHIPPING_THRESHOLD = 1498
+export const STANDARD_SHIPPING_FEE = 99
+export const MAX_BAG_QTY = 10
+
 /** Collection rails: auto-drift speed in px/second for each row. */
 export const RAIL_SPEEDS = [32, 24] as const
 /** Pause after the shopper drags/scrolls a rail before it drifts again. */
@@ -32,4 +37,3 @@ export const SIZES =['S', 'M', 'L', 'XL', 'XXL'] as const
 
 /** How long the "ADDED ✓" label stays on a button. */
 export const ADDED_FEEDBACK_MS = 900
-export const ADMIN_PASSCODE_MIN_LENGTH = 8

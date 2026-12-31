@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { ShippingPackagePreset } from '../../utils/shippingPackages'
 
-type PresetDraft = Pick<ShippingPackagePreset, 'weight_grams' | 'length_cm' | 'width_cm' | 'height_cm'>
+type PresetDraft = Record<'weight_grams' | 'length_cm' | 'width_cm' | 'height_cm', string>
 
 export function ShippingPackageSettings() {
   const [presets, setPresets] = useState<ShippingPackagePreset[]>([])
@@ -31,10 +31,10 @@ export function ShippingPackageSettings() {
         if (!active) return
         setPresets(loaded)
         setDrafts(Object.fromEntries(loaded.map((preset) => [preset.preset_key, {
-          weight_grams: preset.weight_grams,
-          length_cm: preset.length_cm,
-          width_cm: preset.width_cm,
-          height_cm: preset.height_cm,
+          weight_grams: String(preset.weight_grams),
+          length_cm: String(preset.length_cm),
+          width_cm: String(preset.width_cm),
+          height_cm: String(preset.height_cm),
         }])))
       })
       .catch((loadError: Error) => {
@@ -51,14 +51,26 @@ export function ShippingPackageSettings() {
   const updateDraft = (key: string, field: keyof PresetDraft, value: string) => {
     setDrafts((current) => ({
       ...current,
-      [key]: { ...current[key], [field]: value === '' ? 0 : Number(value) },
+      [key]: { ...current[key], [field]: value },
     }))
   }
 
   const savePreset = async (preset: ShippingPackagePreset) => {
     const draft = drafts[preset.preset_key]
-    if (!draft || !Number.isInteger(draft.weight_grams) || draft.weight_grams < 1 || draft.weight_grams > 50000
-      || ![draft.length_cm, draft.width_cm, draft.height_cm].every((value) => Number.isFinite(value) && value >= 0.5 && value <= 200)) {
+    const parsed = {
+      weight_grams: Number(draft?.weight_grams),
+      length_cm: Number(draft?.length_cm),
+      width_cm: Number(draft?.width_cm),
+      height_cm: Number(draft?.height_cm),
+    }
+    if (
+      !draft ||
+      !draft.weight_grams.trim() ||
+      !Number.isInteger(parsed.weight_grams) ||
+      parsed.weight_grams < 1 ||
+      parsed.weight_grams > 50000 ||
+      ![parsed.length_cm, parsed.width_cm, parsed.height_cm].every((value) => Number.isFinite(value) && value >= 0.5 && value <= 200)
+    ) {
       setError('Enter a whole-number weight from 1 to 50000 g and dimensions from 0.5 to 200 cm.')
       return
     }
@@ -75,7 +87,7 @@ export function ShippingPackageSettings() {
 
     const { error: saveError } = await supabase
       .from('shipping_package_presets')
-      .update({ ...draft, updated_at: new Date().toISOString(), updated_by: userData.user.id })
+      .update({ ...parsed, updated_at: new Date().toISOString(), updated_by: userData.user.id })
       .eq('preset_key', preset.preset_key)
     if (saveError) {
       setError(`Could not save ${preset.label}: ${saveError.message}`)
@@ -89,10 +101,10 @@ export function ShippingPackageSettings() {
       const loaded = await loadPresets()
       setPresets(loaded)
       setDrafts(Object.fromEntries(loaded.map((savedPreset) => [savedPreset.preset_key, {
-        weight_grams: savedPreset.weight_grams,
-        length_cm: savedPreset.length_cm,
-        width_cm: savedPreset.width_cm,
-        height_cm: savedPreset.height_cm,
+        weight_grams: String(savedPreset.weight_grams),
+        length_cm: String(savedPreset.length_cm),
+        width_cm: String(savedPreset.width_cm),
+        height_cm: String(savedPreset.height_cm),
       }])))
     } catch (loadError) {
       const detail = loadError instanceof Error ? loadError.message : String(loadError)

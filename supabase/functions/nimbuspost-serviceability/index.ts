@@ -18,11 +18,19 @@ const validPincode = (value: string) => /^[1-9]\d{5}$/.test(value)
 const parseParcel = (value: unknown): Parcel | null => {
   if (!value || typeof value !== 'object') return null
   const parcel = value as Record<string, unknown>
+  if (
+    typeof parcel.weightGrams !== 'number' ||
+    typeof parcel.lengthCm !== 'number' ||
+    typeof parcel.widthCm !== 'number' ||
+    typeof parcel.heightCm !== 'number'
+  ) {
+    return null
+  }
   const parsed = {
-    weightGrams: Number(parcel.weightGrams),
-    lengthCm: Number(parcel.lengthCm),
-    widthCm: Number(parcel.widthCm),
-    heightCm: Number(parcel.heightCm),
+    weightGrams: parcel.weightGrams,
+    lengthCm: parcel.lengthCm,
+    widthCm: parcel.widthCm,
+    heightCm: parcel.heightCm,
   }
   return isValidParcel(parsed) ? parsed : null
 }
@@ -53,12 +61,15 @@ Deno.serve(async (request) => {
   let parcelOverride: Parcel | null
   try {
     const body = await request.json() as { orderId?: unknown; itemIds?: unknown; parcel?: unknown }
-    orderId = Number(body.orderId)
+    orderId = typeof body.orderId === 'number' ? body.orderId : Number.NaN
     if (!Array.isArray(body.itemIds) || body.itemIds.length === 0 || body.itemIds.length > 50) {
       return json({ error: 'Select at least one unshipped order item.' }, 400)
     }
-    itemIds = body.itemIds.map(Number)
-    if (itemIds.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(itemIds).size !== itemIds.length) {
+    if (body.itemIds.some((id) => typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)) {
+      return json({ error: 'Invalid order item selection.' }, 400)
+    }
+    itemIds = body.itemIds as number[]
+    if (new Set(itemIds).size !== itemIds.length) {
       return json({ error: 'Invalid order item selection.' }, 400)
     }
     parcelOverride = body.parcel === undefined ? null : parseParcel(body.parcel)
@@ -155,6 +166,7 @@ Deno.serve(async (request) => {
         }],
         orderValuePaise: items.reduce((total, item) => total + item.line_total_paise, 0),
       }),
+      signal: AbortSignal.timeout(15000),
     })
   } catch (error) {
     console.error('NimbusPost serviceability request failed.', { orderId, error })

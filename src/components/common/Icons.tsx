@@ -26,6 +26,56 @@ export function CartIcon() {
   )
 }
 
+export function HeartIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={filled ? 'is-filled' : undefined}>
+      <path
+        d="M12 20.5 4.9 13.4a4.7 4.7 0 0 1 6.7-6.6L12 7.2l.4-.4a4.7 4.7 0 0 1 6.7 6.6L12 20.5Z"
+        fill={filled ? 'currentColor' : 'none'}
+      />
+    </svg>
+  )
+}
+
+export function ShareIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <circle cx="18" cy="5.5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="m8.2 10.7 7.6-4m-7.6 6.6 7.6 4" />
+    </svg>
+  )
+}
+
+export function TruckIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M2 6h12v10H2zM14 9h4l3 3.5V16h-7z" />
+      <circle cx="6.5" cy="17.5" r="1.8" />
+      <circle cx="17.5" cy="17.5" r="1.8" />
+    </svg>
+  )
+}
+
+export function ShieldIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.6 7.5 9.8 4.4-1.2 7.5-5.2 7.5-9.8V6L12 3Z" />
+      <path d="m8.8 12.2 2.2 2.2 4.2-4.6" />
+    </svg>
+  )
+}
+
+export function RefreshIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M20 12a8 8 0 1 1-2.3-5.6" />
+      <path d="M20 4v4.5h-4.5" />
+    </svg>
+  )
+}
+
 export function SunIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24">

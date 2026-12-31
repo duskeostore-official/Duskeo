@@ -25,7 +25,7 @@ export function Footer() {
         ))}
       </span>
       <span className="footer-contact">
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener">
+        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
           INSTAGRAM
         </a>
         <span aria-hidden="true">·</span>

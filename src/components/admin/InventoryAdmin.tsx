@@ -5,7 +5,7 @@ import { useCatalog } from '../../context/catalog/useCatalog'
 import { useCart } from '../../context/cart/useCart'
 import { STORE_COLLECTIONS } from '../../data/campaignCollections'
 import { supabase } from '../../lib/supabase'
-import type { Product, Size, Stock } from '../../types'
+import type { Product, ProductTheme, Size, Stock } from '../../types'
 import { zeroStock } from '../../utils/inventory'
 import { StorefrontAdmin } from './StorefrontAdmin'
 import { OrdersAdmin } from './OrdersAdmin'
@@ -19,26 +19,43 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
   const cart = useCart()
   // Inputs edit a draft; nothing changes on the site until SAVE.
   const [draft, setDraft] = useState<Stock>(inventory.stock)
+  const [draftDirty, setDraftDirty] = useState(false)
   const [status, setStatus] = useState('')
   const [name, setName] = useState('')
   const [price, setPrice] = useState('699')
+  const [theme, setTheme] = useState<ProductTheme>('Anime')
   const [selectedCollections, setSelectedCollections] = useState<string[]>([])
   const [description, setDescription] = useState('')
   const [photos, setPhotos] = useState<{ src: string; name: string }[]>([])
   const [uploading, setUploading] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const setQty = (product: string, size: Size, value: string) =>
-    setDraft((d) => ({ ...d, [product]: { ...d[product], [size]: Math.max(0, Math.floor(Number(value) || 0)) } }))
+  const currentDraft = draftDirty ? draft : inventory.stock
+
+  const setQty = (product: string, size: Size, value: string) => {
+    setDraftDirty(true)
+    setDraft((d) => ({
+      ...(draftDirty ? d : inventory.stock),
+      [product]: { ...(draftDirty ? d[product] : inventory.stock[product]), [size]: Math.max(0, Math.floor(Number(value) || 0)) },
+    }))
+  }
 
   const save = async () => {
-    const result = await inventory.replace(draft)
+    setBusy(true)
+    const result = await inventory.replace(currentDraft)
+    if (result.ok) setDraftDirty(false)
     setStatus(result.ok ? 'Stock saved in Supabase. Product availability has been refreshed.' : result.error ?? 'Could not save stock.')
+    setBusy(false)
   }
 
   const reset = async () => {
+    if (!window.confirm('Reset ALL stock quantities to zero?')) return
+    setBusy(true)
     const result = await inventory.reset()
     setDraft(zeroStock(catalog.products.map((product) => product.name)))
+    setDraftDirty(false)
     setStatus(result.ok ? 'All stock quantities reset to zero in Supabase.' : result.error ?? 'Could not reset stock.')
+    setBusy(false)
   }
 
   const readPhoto = (file: File) =>
@@ -98,7 +115,7 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
       slug,
       name: cleanName.toUpperCase(),
       price: numericPrice,
-      theme: 'Anime',
+      theme,
       launchedAt: new Date().toISOString().slice(0, 10),
       cardAlt: cleanName,
       description: description.trim(),
@@ -115,8 +132,12 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
       ],
     }
 
+    setBusy(true)
     const result = await catalog.addProduct(product)
-    if (!result.ok) return setStatus(result.error ?? 'Could not add the product.')
+    if (!result.ok) {
+      setBusy(false)
+      return setStatus(result.error ?? 'Could not add the product.')
+    }
 
     let collectionStatus = ''
     if (selectedCollections.length) {
@@ -183,22 +204,32 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
     setDescription('')
     setPhotos([])
     setSelectedCollections([])
+    setTheme('Anime')
+    setBusy(false)
     setStatus(collectionStatus || `Product "${product.name}" uploaded successfully.`)
   }
 
   const deleteProduct = async (product: Product) => {
     if (!window.confirm(`Delete "${product.name}"? This cannot be undone.`)) return
+    setBusy(true)
+    // Archive catalog row FIRST so inventory isn't wiped if archival fails.
+    const result = await catalog.deleteProduct(product.slug)
+    if (!result.ok) {
+      setBusy(false)
+      setStatus(result.error ?? 'Could not delete the product.')
+      return
+    }
     const nextStock = { ...inventory.stock }
     delete nextStock[product.name]
     await inventory.replace(nextStock)
-    cart.remove(product.name)
-    const result = await catalog.deleteProduct(product.slug)
+    cart.removeProduct(product.name)
     setDraft((current) => {
       const next = { ...current }
       delete next[product.name]
       return next
     })
-    setStatus(result.ok ? `Product "${product.name}" deleted.` : result.error ?? 'Could not delete the product.')
+    setBusy(false)
+    setStatus(`Product "${product.name}" deleted.`)
   }
 
   return (
@@ -269,6 +300,14 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
               PRICE (₹)
               <input type="number" min={1} max={1000000} step={1} value={price} onChange={(e) => setPrice(e.target.value)} />
             </label>
+            <label>
+              THEME
+              <select value={theme} onChange={(e) => setTheme(e.target.value as ProductTheme)}>
+                <option value="Anime">Anime</option>
+                <option value="Samurai">Samurai</option>
+                <option value="Mythic">Mythic</option>
+              </select>
+            </label>
             <fieldset className="product-admin-collections">
               <legend>ADD TO COLLECTIONS</legend>
               <div>
@@ -315,10 +354,11 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          <button type="button" className="product-upload-button" onClick={addProduct} disabled={uploading}>
-            UPLOAD PRODUCT
+          <button type="button" className="product-upload-button" onClick={() => void addProduct()} disabled={uploading || busy}>
+            {busy ? 'SAVING…' : 'UPLOAD PRODUCT'}
           </button>
         </section>
+        <div className="inventory-table-wrap">
         <table className="inventory-table">
           <thead>
             <tr>
@@ -343,7 +383,7 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
                       step={1}
                       inputMode="numeric"
                       aria-label={`${product.name} ${s} stock`}
-                      value={draft[product.name]?.[s] ?? 0}
+                      value={currentDraft[product.name]?.[s] ?? 0}
                       onChange={(e) => setQty(product.name, s, e.target.value)}
                     />
                   </td>
@@ -362,11 +402,12 @@ export function InventoryAdmin({ onClose }: { onClose: () => void }) {
             ))}
           </tbody>
         </table>
+        </div>
         <div className="admin-actions">
-          <button type="button" onClick={save}>
+          <button type="button" disabled={busy} onClick={() => void save()}>
             SAVE STOCK
           </button>
-          <button type="button" onClick={reset}>
+          <button type="button" disabled={busy} onClick={() => void reset()}>
             RESET TO ZERO
           </button>
         </div>

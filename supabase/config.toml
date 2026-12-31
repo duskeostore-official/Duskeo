@@ -1,3 +1,9 @@
+[functions.payu-hosted-checkout]
+verify_jwt = true
+
+[functions.payu-confirm-payment]
+verify_jwt = true
+
 [functions.payu-callback]
 verify_jwt = false
 

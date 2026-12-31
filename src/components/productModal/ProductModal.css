@@ -3,15 +3,15 @@
 .pmodal {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 80;
   display: flex;
   padding: clamp(10px, 2.4vw, 30px);
   padding-top: max(clamp(10px, 2.4vw, 30px), env(safe-area-inset-top, 0px));
   padding-bottom: max(clamp(10px, 2.4vw, 30px), env(safe-area-inset-bottom, 0px));
-  background: rgba(var(--c-shade-rgb), 0.5);
+  background: rgba(0, 0, 0, 0.72);
   -webkit-backdrop-filter: blur(8px) saturate(120%);
   backdrop-filter: blur(8px) saturate(120%);
-  animation: pmodal-fade-in 0.35s ease both;
+  animation: pmodal-fade-in 0.28s ease both;
 }
 
 .pmodal-panel {
@@ -20,13 +20,13 @@
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--c-bg-elevated);
+  background: var(--c-bg-surface);
   color: var(--c-text);
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  box-shadow: 0 30px 80px -20px rgba(var(--c-shade-rgb), 0.6);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
   outline: none;
-  animation: pmodal-rise 0.6s var(--ease-apple) both;
+  animation: pmodal-rise 0.45s var(--ease-apple) both;
 }
 
 /* Closing (length = MODAL_CLOSE_MS in constants/site.ts) */
@@ -48,9 +48,7 @@
   align-items: center;
   gap: 18px;
   padding: 14px clamp(16px, 3vw, 34px);
-  background: rgba(var(--c-bg-rgb), 0.82);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: var(--c-bg-header);
   border-bottom: 1px solid var(--c-line);
 }
 

@@ -18,13 +18,33 @@ const validPincode = (value: string) => /^[1-9]\d{5}$/.test(value)
 const parseParcel = (value: unknown): Parcel | null => {
   if (!value || typeof value !== 'object') return null
   const parcel = value as Record<string, unknown>
+  if (
+    typeof parcel.weightGrams !== 'number' ||
+    typeof parcel.lengthCm !== 'number' ||
+    typeof parcel.widthCm !== 'number' ||
+    typeof parcel.heightCm !== 'number'
+  ) {
+    return null
+  }
   const parsed = {
-    weightGrams: Number(parcel.weightGrams),
-    lengthCm: Number(parcel.lengthCm),
-    widthCm: Number(parcel.widthCm),
-    heightCm: Number(parcel.heightCm),
+    weightGrams: parcel.weightGrams,
+    lengthCm: parcel.lengthCm,
+    widthCm: parcel.widthCm,
+    heightCm: parcel.heightCm,
   }
   return isValidParcel(parsed) ? parsed : null
+}
+
+const sanitizeTrackingUrl = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
+  } catch {
+    return null
+  }
 }
 
 const parseBooking = (value: unknown) => {
@@ -67,12 +87,15 @@ Deno.serve(async (request) => {
   let parcelOverride: Parcel | null
   try {
     const body = await request.json() as { orderId?: unknown; itemIds?: unknown; parcel?: unknown }
-    orderId = Number(body.orderId)
+    orderId = typeof body.orderId === 'number' ? body.orderId : Number.NaN
     if (!Array.isArray(body.itemIds) || body.itemIds.length === 0 || body.itemIds.length > 50) {
       return json({ error: 'Select at least one unshipped order item.' }, 400)
     }
-    itemIds = body.itemIds.map(Number)
-    if (itemIds.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(itemIds).size !== itemIds.length) {
+    if (body.itemIds.some((id) => typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)) {
+      return json({ error: 'Invalid order item selection.' }, 400)
+    }
+    itemIds = body.itemIds as number[]
+    if (new Set(itemIds).size !== itemIds.length) {
       return json({ error: 'Invalid order item selection.' }, 400)
     }
     parcelOverride = body.parcel === undefined ? null : parseParcel(body.parcel)
@@ -108,7 +131,7 @@ Deno.serve(async (request) => {
       .maybeSingle(),
     serviceClient
       .from('order_items')
-      .select('id, warehouse_id, sku, title, size_label, quantity, line_total_paise, status, shipment_id')
+      .select('id, warehouse_id, sku, title, size_label, quantity, line_total_paise, tax_rate, hsn_code, status, shipment_id')
       .eq('order_id', orderId)
       .in('id', itemIds),
     serviceClient
@@ -186,7 +209,7 @@ Deno.serve(async (request) => {
       orderId,
       error: reserveError?.message ?? 'Reservation response was empty.',
     })
-    return json({ error: reserveError?.message ?? 'A NimbusPost booking is already in progress or completed for these items.' }, 409)
+    return json({ error: 'A NimbusPost booking is already in progress or completed for these items.' }, 409)
   }
   const { booking_id: bookingId, nimbuspost_order_number: nimbusOrderNumber } = reservation[0]
 
@@ -209,9 +232,10 @@ Deno.serve(async (request) => {
     items: items.map((item) => ({
       name: `${item.title} · ${item.size_label}`,
       qty: item.quantity,
-      price: item.line_total_paise / item.quantity / 100,
+      price: Math.round(item.line_total_paise / item.quantity) / 100,
       sku: item.sku,
-      tax_rate: 0,
+      tax_rate: typeof item.tax_rate === 'number' ? item.tax_rate : 0,
+      ...(item.hsn_code ? { hsn_code: item.hsn_code } : {}),
     })),
     package: {
       weight: parcel.weightGrams / 1000,
@@ -238,6 +262,7 @@ Deno.serve(async (request) => {
         'x-api-secret': apiSecret,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20000),
     })
   } catch (error) {
     console.error('NimbusPost shipment request had an unknown outcome; reservation retained to prevent duplicate booking.', {
@@ -282,7 +307,7 @@ Deno.serve(async (request) => {
     p_nimbuspost_order_id: booking.order_id,
     p_courier: booking.courier_name,
     p_awb: booking.awb,
-    p_tracking_url: typeof booking.tracking_url === 'string' ? booking.tracking_url : null,
+    p_tracking_url: sanitizeTrackingUrl(booking.tracking_url),
     p_package_preset_key: orderPackage.package_preset_key,
     p_package_weight_grams: parcel.weightGrams,
     p_package_length_cm: parcel.lengthCm,

@@ -21,7 +21,8 @@ export function parseRoute(hash: string, products: Product[] = []): Route {
     if (isStoreCollectionSlug(slug)) return { view: 'collection', slug }
   }
   if (lower.startsWith(ROUTES.orderPrefix)) {
-    const orderId = Number(lower.slice(ROUTES.orderPrefix.length))
+    const rawId = hash.slice(ROUTES.orderPrefix.length).split('?')[0]
+    const orderId = Number(rawId)
     if (Number.isInteger(orderId) && orderId > 0) return { view: 'order', orderId }
   }
   if (lower.startsWith('#checkout-result-')) {
@@ -44,11 +45,15 @@ export function parseRoute(hash: string, products: Product[] = []): Route {
     }
   }
   if (lower.startsWith('#product-')) {
-    const slug = lower.slice('#product-'.length)
-    if (products.length ? products.some((product) => product.slug === slug) : findProduct(slug)) return { view: 'product', slug }
+    const rawSlug = hash.slice('#product-'.length).split('?')[0]
+    const normalized = rawSlug.toLowerCase()
+    const match = products.length
+      ? products.find((product) => product.slug === rawSlug || product.slug.toLowerCase() === normalized)
+      : findProduct(rawSlug) ?? findProduct(normalized)
+    if (match) return { view: 'product', slug: match.slug }
   }
   if (lower.startsWith('#campaign-')) {
-    return { view: 'campaign', slug: lower.slice('#campaign-'.length) }
+    return { view: 'campaign', slug: lower.slice('#campaign-'.length).split('?')[0] }
   }
   if (lower.startsWith(ROUTES.policyPrefix)) {
     const id = lower.slice(1)
@@ -84,7 +89,7 @@ export function useHashRoute(products: Product[] = []) {
 
   /** Drop the hash without a new history entry (used when closing admin). */
   const clearHash = useCallback(() => {
-    history.replaceState(null, '', window.location.pathname + window.location.search)
+    history.replaceState(history.state, '', window.location.pathname + window.location.search)
     setHash('')
   }, [])
 

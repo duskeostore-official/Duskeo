@@ -98,7 +98,7 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
   const [items, setItems] = useState<ItemRow[]>([])
   const [history, setHistory] = useState<HistoryRow[]>([])
   const [shipments, setShipments] = useState<ShipmentRow[]>([])
-  const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [trackingNote, setTrackingNote] = useState<number | 'order' | null>(null)
   const [helpItem, setHelpItem] = useState<string>('')
   const [issue, setIssue] = useState(ISSUES[0])
@@ -117,6 +117,7 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
         supabase.from('shipments').select('id, courier, awb_number, tracking_url, status').eq('order_id', orderId),
       ])
       if (cancelled) return
+      if (o.error) return setState('error')
       if (!o.data) return setState('missing')
       setOrder(o.data as OrderRow)
       setItems((i.data as ItemRow[] | null) ?? [])
@@ -167,7 +168,7 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
             `Price paid: ${paise(item.line_total_paise)}`,
             ...(item.delivered_at ? [`Delivered: ${formatDate(item.delivered_at)}`] : []),
             ...(item.products ? [`Product page: ${window.location.origin}/${productHref(item.products.slug)}`] : []),
-            ...(photoOf(item) ? [`Product image: ${new URL(photoOf(item)!, window.location.href).href}`] : []),
+            ...(photoOf(item) && /^https?:\/\//i.test(photoOf(item)!) ? [`Product image: ${photoOf(item)}`] : []),
           ]
         : [`Items: ${items.map((i) => `${i.title} (${i.size_label}) x${i.quantity}`).join(', ')}`]),
       `Order total: ${paise(order.total_paise)}`,
@@ -205,6 +206,11 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
       onOpenProfile={onOpenProfile}
     >
       {state === 'loading' && <p className="acct-empty">Loading your order…</p>}
+      {state === 'error' && (
+        <p className="acct-empty" role="alert">
+          We couldn't load this order right now. Please refresh and try again.
+        </p>
+      )}
       {state === 'missing' && (
         <p className="acct-empty">
           We couldn't find this order. <a href={ROUTES.orders}>See all your orders →</a>
@@ -240,17 +246,36 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
                     TRACK ORDER
                   </button>
                 ))}
-              {deliveredItems.length > 0 && (
-                <button type="button" className="outline" onClick={() => openHelp(String(deliveredItems[0].id))}>
+              {items.length > 0 && (
+                <button type="button" className="outline" onClick={() => openHelp(String((deliveredItems[0] ?? items[0]).id))}>
                   HELP &amp; SUPPORT
                 </button>
               )}
             </div>
             {trackingNote === 'order' && (
-              <p className="order-note">
-                Live tracking is coming soon. As soon as your order ships we'll show the courier and tracking number
-                here.
-              </p>
+              <div className="order-note">
+                {shipments.length > 0 ? (
+                  shipments.map((s) => (
+                    <p key={s.id} style={{ margin: '4px 0' }}>
+                      <strong>{s.courier || 'Courier'}</strong>
+                      {s.awb_number ? ` · AWB: ${s.awb_number}` : ''}
+                      {s.tracking_url && /^https?:\/\//i.test(s.tracking_url) ? (
+                        <>
+                          {' · '}
+                          <a href={s.tracking_url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>
+                            Track ↗
+                          </a>
+                        </>
+                      ) : null}
+                    </p>
+                  ))
+                ) : (
+                  <>
+                    Live tracking is coming soon. As soon as your order ships we'll show the courier and tracking number
+                    here.
+                  </>
+                )}
+              </div>
             )}
             {order.status === 'cancelled' && (
               <p className="order-note">
@@ -319,7 +344,7 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
               </ul>
             </section>
 
-            {deliveredItems.length > 0 && helpItem && (
+            {items.length > 0 && helpItem && (
               <form ref={helpRef} className="acct-card acct-form order-help" onSubmit={sendHelp}>
                 <strong className="acct-form-title">HELP &amp; SUPPORT</strong>
                 <p>
@@ -329,7 +354,7 @@ export function OrderDetailPage({ orderId, onOpenProfile }: { orderId: number; o
                 <label className="order-field">
                   <span className="acct-label">Which item?</span>
                   <select value={helpItem} onChange={(e) => setHelpItem(e.target.value)}>
-                    {deliveredItems.map((item) => (
+                    {(deliveredItems.length > 0 ? deliveredItems : items).map((item) => (
                       <option key={item.id} value={String(item.id)}>
                         {item.title} — Size {item.size_label}
                       </option>

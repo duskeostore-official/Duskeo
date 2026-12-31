@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SIZES } from '../../constants/site'
 import { PRODUCTS } from '../../data/products'
 import { supabase } from '../../lib/supabase'
 import type { Product, ProductPhoto, ProductSpec, ProductTheme } from '../../types'
 import { CatalogContext } from './catalogContext'
 
-/** Leaf category every Duskeo tee is filed under (seeded by migration 003). */
 const DEFAULT_CATEGORY_SLUG = 'oversized-tshirts'
 const DEFAULT_KICKER = 'DUSKEO / GRAPHIC COLLECTION'
+const VALID_THEMES: ReadonlySet<string> = new Set(['Anime', 'Samurai', 'Mythic'])
 
 interface ProductRow {
   slug: string
@@ -24,7 +24,6 @@ interface ProductRow {
 
 const PRODUCT_COLUMNS = 'slug, title, description, price_paise, attributes, images, tags, status, published_at, colors(name)'
 
-/** products.attributes key <-> spec label, e.g. fabric_finish <-> FABRIC FINISH */
 const specLabel = (key: string) => key.replace(/_/g, ' ').toUpperCase()
 const attributeKey = (label: string) => label.trim().toLowerCase().replace(/[^a-z]+/g, '_')
 
@@ -35,6 +34,8 @@ const rowToProduct = (row: ProductRow): Product => {
     ...(row.colors ? [{ label: 'COLOR', value: row.colors.name.toUpperCase() }] : []),
     ...Object.entries(specAttributes).map(([key, value]) => ({ label: specLabel(key), value: String(value) })),
   ]
+  const resolvedTheme: ProductTheme =
+    theme && VALID_THEMES.has(theme) ? (theme as ProductTheme) : fallback?.theme ?? 'Anime'
   const photos: ProductPhoto[] = (row.images ?? []).map((src, index) => ({
     src,
     label: index === 0 ? 'Front view' : `View ${index + 1}`,
@@ -44,40 +45,58 @@ const rowToProduct = (row: ProductRow): Product => {
     slug: row.slug,
     name: row.title,
     price: row.price_paise / 100,
-    theme: (theme as ProductTheme | undefined) ?? fallback?.theme ?? 'Anime',
-    launchedAt: row.published_at?.slice(0, 10) ?? fallback?.launchedAt ?? '',
+    theme: resolvedTheme,
+    launchedAt: row.published_at?.slice(0, 10) ?? fallback?.launchedAt ?? new Date().toISOString().slice(0, 10),
     cardAlt: fallback?.cardAlt ?? `${row.title} front view`,
     description: row.description ?? '',
     kicker: fallback?.kicker ?? DEFAULT_KICKER,
     photos: photos.length ? photos : fallback?.photos ?? [],
-    specs: specs.length > 1 ? specs : fallback?.specs ?? specs,
+    specs: specs.length ? specs : fallback?.specs ?? [],
     isDummy: row.tags?.includes('dummy') ?? false,
   }
 }
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  // null until the first successful load: the bundled catalog is shown meanwhile.
   const [rows, setRows] = useState<ProductRow[] | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const reqSeq = useRef(0)
+  const debounceTimer = useRef<number | undefined>(undefined)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase
+    const seq = ++reqSeq.current
+    const { data, error: fetchError } = await supabase
       .from('products')
       .select(PRODUCT_COLUMNS)
       .order('published_at', { ascending: false })
-    if (!error && data) setRows(data as unknown as ProductRow[])
+    if (seq !== reqSeq.current) return
+    if (fetchError) {
+      setError(fetchError.message)
+      setLoading(false)
+      return
+    }
+    setError(null)
+    setRows((data ?? []) as unknown as ProductRow[])
+    setLoading(false)
   }, [])
+
+  const scheduleLoad = useCallback(() => {
+    window.clearTimeout(debounceTimer.current)
+    debounceTimer.current = window.setTimeout(() => void load(), 250)
+  }, [load])
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0)
     const channel = supabase
       .channel('catalog-products')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => void load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, scheduleLoad)
       .subscribe()
     return () => {
       window.clearTimeout(initialLoad)
+      window.clearTimeout(debounceTimer.current)
       void supabase.removeChannel(channel)
     }
-  }, [load])
+  }, [load, scheduleLoad])
 
   const liveProducts = useMemo(
     () => (rows ?? []).filter((row) => row.status === 'active').map(rowToProduct),
@@ -89,7 +108,6 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     [liveProducts],
   )
 
-  // Only staff can read archived rows, so shoppers get an empty list here.
   const deletedSlugs = useMemo(
     () => (rows ?? []).filter((row) => row.status === 'archived').map((row) => row.slug),
     [rows],
@@ -97,7 +115,6 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const products = useMemo(() => {
     if (!rows) return PRODUCTS
-    // Real products come from the database; bundled dummies show until a row with their slug exists.
     const databaseSlugs = new Set(rows.map((row) => row.slug))
     const bundled = PRODUCTS.flatMap((product) => {
       const live = liveProducts.find((item) => item.slug === product.slug)
@@ -133,12 +150,25 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       return { ok: false, error: `Missing catalog setup in Supabase (category, color "${colorName}" or sizes).` }
     }
 
+    const uploadedPaths: string[] = []
     const uploadedPhotos: ProductPhoto[] = []
+    const cleanupUploads = async () => {
+      if (uploadedPaths.length) {
+        await supabase.storage.from('product-images').remove(uploadedPaths)
+      }
+    }
+
     for (const [index, photo] of product.photos.entries()) {
       let file: Blob
       try {
-        file = await fetch(photo.src).then((response) => response.blob())
+        const response = await fetch(photo.src)
+        if (!response.ok) throw new Error('Bad image response')
+        file = await response.blob()
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          throw new Error('Unsupported image type')
+        }
       } catch {
+        await cleanupUploads()
         return { ok: false, error: 'Could not prepare one of the product photos.' }
       }
       const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
@@ -147,14 +177,18 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         contentType: file.type,
         upsert: false,
       })
-      if (uploadError) return { ok: false, error: uploadError.message }
+      if (uploadError) {
+        await cleanupUploads()
+        return { ok: false, error: uploadError.message }
+      }
+      uploadedPaths.push(path)
       const { data } = supabase.storage.from('product-images').getPublicUrl(path)
       uploadedPhotos.push({ ...photo, src: data.publicUrl })
     }
 
     const styleCode = `DSK-${product.slug.toUpperCase()}`
     const pricePaise = Math.round(product.price * 100)
-    const { data: inserted, error } = await supabase
+    const { data: inserted, error: insertError } = await supabase
       .from('products')
       .insert({
         style_code: styleCode,
@@ -178,7 +212,10 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       })
       .select('id')
       .single()
-    if (error || !inserted) return { ok: false, error: error?.message ?? 'Could not save the product.' }
+    if (insertError || !inserted) {
+      await cleanupUploads()
+      return { ok: false, error: insertError?.message ?? 'Could not save the product.' }
+    }
 
     const colorCode = color.name.replace(/\s+/g, '').slice(0, 3).toUpperCase()
     const { error: variantError } = await supabase.from('product_variants').insert(
@@ -186,6 +223,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     )
     if (variantError) {
       await supabase.from('products').delete().eq('id', inserted.id)
+      await cleanupUploads()
       return { ok: false, error: variantError.message }
     }
     await load()
@@ -195,19 +233,20 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const deleteProduct = useCallback(async (slug: string) => {
     const product = products.find((item) => item.slug === slug)
     if (!product) return { ok: false, error: 'Product not found.' }
-    // Archived, not deleted: old orders still point at the product.
-    const { error } = await supabase
+    const { data, error: archiveError } = await supabase
       .from('products')
       .update({ status: 'archived' })
       .eq('slug', slug)
-    if (error) return { ok: false, error: error.message }
+      .select('slug')
+    if (archiveError) return { ok: false, error: archiveError.message }
+    if (!data?.length) return { ok: false, error: 'Product could not be archived. Check permissions.' }
     await load()
     return { ok: true }
   }, [load, products])
 
   const value = useMemo(
-    () => ({ products, customProducts, deletedSlugs, addProduct, deleteProduct, findProduct }),
-    [products, customProducts, deletedSlugs, addProduct, deleteProduct, findProduct],
+    () => ({ products, customProducts, deletedSlugs, loading, error, retry: () => void load(), addProduct, deleteProduct, findProduct }),
+    [products, customProducts, deletedSlugs, loading, error, load, addProduct, deleteProduct, findProduct],
   )
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>

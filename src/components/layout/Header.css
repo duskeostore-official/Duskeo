@@ -1,3 +1,27 @@
+.promo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--c-inverse);
+  color: var(--c-on-inverse);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+  min-height: 26px;
+}
+
+.promo-bar a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.promo-sep {
+  opacity: 0.5;
+}
+
 .header {
   height: var(--header-h);
   display: grid;
@@ -6,8 +30,9 @@
   padding: 0 4.5%;
   border-bottom: 1px solid var(--c-border-header);
   background: var(--c-bg-header);
-  position: relative;
-  z-index: 5;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 .leftnav {
@@ -50,7 +75,7 @@
 
 .nav.right {
   justify-content: flex-end;
-  gap: 18px;
+  gap: 16px;
 }
 
 .logo {
@@ -87,8 +112,8 @@
 }
 
 .header-icon svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   display: block;
   fill: none;
   stroke: currentColor;
@@ -97,20 +122,24 @@
   stroke-linejoin: round;
 }
 
+.header-icon svg.is-filled {
+  color: var(--c-text-strong);
+}
+
 .search-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .cart-btn svg {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
 }
 
 .bag-count {
   position: absolute;
-  right: -2px;
-  top: -1px;
+  right: -3px;
+  top: 0;
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -125,8 +154,14 @@
 }
 
 @media (max-width: 700px) {
+  .promo-bar {
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    gap: 6px;
+  }
+
   .header {
-    grid-template-columns: 1fr 175px 1fr;
+    grid-template-columns: 1fr 140px 1fr;
     padding: 0 12px;
     align-items: center;
   }
@@ -143,15 +178,15 @@
     height: 32px;
   }
 
-  /* Phone: SHOP and the theme switch move into the ☰ menu (MobileMenu). */
   .leftnav > .nav,
   .leftnav > .store-switch,
-  .nav.right .theme-toggle {
+  .nav.right .theme-toggle,
+  .nav.right .wishlist-btn {
     display: none;
   }
 
   .header > a[aria-label="DUSKEO home"] {
-    width: 175px;
+    width: 140px;
     height: 48px;
     display: flex;
     align-items: center;
@@ -171,13 +206,13 @@
   }
 
   .nav.right {
-    gap: 7px;
+    gap: 6px;
     justify-self: end;
     align-items: center;
   }
 
   .header-icon {
-    width: 27px;
+    width: 28px;
     padding: 2px;
   }
 
@@ -187,8 +222,8 @@
   }
 
   .cart-btn svg {
-    width: 22px;
-    height: 22px;
+    width: 21px;
+    height: 21px;
   }
 
   .nav.right .story-link,
@@ -198,29 +233,29 @@
 }
 
 @media (max-width: 390px) {
+  .promo-sep,
+  .promo-bar a {
+    display: none;
+  }
+
   .header {
-    grid-template-columns: 1fr 160px 1fr;
+    grid-template-columns: 1fr 118px 1fr;
   }
 
   .header > a[aria-label="DUSKEO home"] {
-    width: 160px;
+    width: 118px;
   }
 
   .logo {
-    width: 118px;
-    height: 48px;
+    width: 112px;
+    height: 44px;
   }
 
-  .header > a[aria-label="DUSKEO home"] {
-    width: 118px;
-  }
-
-  /* Room for the icons (search, profile, cart) on small phones */
   .nav.right {
     gap: 3px;
   }
 
   .header-icon {
-    width: 25px;
+    width: 26px;
   }
 }

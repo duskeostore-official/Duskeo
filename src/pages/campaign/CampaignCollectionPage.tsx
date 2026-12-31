@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ProductCard } from '../../components/productCard/ProductCard'
+import { useProductModal } from '../../context/productModal/useProductModal'
 import { STORE_COLLECTIONS, isStoreCollectionSlug, type StoreCollectionSlug } from '../../data/campaignCollections'
 import { useCatalog } from '../../context/catalog/useCatalog'
 import { supabase } from '../../lib/supabase'
@@ -34,6 +35,7 @@ export function CampaignCollectionPage({ slug }: { slug: string }) {
   const collectionSlug: StoreCollectionSlug | null = isStoreCollectionSlug(slug) ? slug : null
   const campaign = STORE_COLLECTIONS.find((item) => item.slug === collectionSlug)
   const catalog = useCatalog()
+  const modal = useProductModal()
   const [productSlugs, setProductSlugs] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [configured, setConfigured] = useState(false)
@@ -133,7 +135,7 @@ export function CampaignCollectionPage({ slug }: { slug: string }) {
         }),
       )
     : []
-  const displayedProducts = products.length ? products : fallbackProducts
+  const displayedProducts = configured ? products : products.length ? products : fallbackProducts
 
   return (
     <main className="campaign-collection">
@@ -150,7 +152,7 @@ export function CampaignCollectionPage({ slug }: { slug: string }) {
         {error && <p className="campaign-collection-message" role="alert">{error}</p>}
         {displayedProducts.length ? (
           <div className="campaign-collection-grid">
-            {displayedProducts.map((product) => <ProductCard key={product.slug} product={product} />)}
+            {displayedProducts.map((product) => <ProductCard key={product.slug} product={product} onOpen={modal.open} />)}
           </div>
         ) : loading ? (
           <p className="campaign-collection-message" role="status">LOADING THE COLLECTION…</p>

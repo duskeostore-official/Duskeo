@@ -56,8 +56,8 @@
   background: var(--c-bg-media);
   border: 1px solid var(--c-border-input);
   color: var(--c-text);
-  font-size: 14px;
-  letter-spacing: 0.15em;
+  font-size: 16px;
+  letter-spacing: 0.12em;
 }
 
 .quick-add-pincode button {
@@ -88,7 +88,7 @@
 }
 
 .quick-add-stock-status {
-  color: #b84a3a;
+  color: var(--c-error);
   font-size: 10px;
   letter-spacing: 0.12em;
   margin: 10px 0 0;
